@@ -29,7 +29,7 @@ export default async function AdminPanelPage() {
   ]);
   const supportOptions = supports.map((support) => ({ id: support.id, name: `${support.firstName} ${support.lastName}`, employeeCode: support.supportProfile!.employeeCode }));
   const doctorOptions = doctors.map((doctor) => ({ id: doctor.id, name: `${doctor.firstName} ${doctor.lastName}`, medicalCode: doctor.doctorProfile!.medicalCode, specialty: doctor.doctorProfile!.specialty }));
-  const suggestDoctor = (code: string | null) => code ? doctorOptions.find((doctor) => doctor.medicalCode === toLatinDigits(code).trim())?.id ?? null : null;
+  const doctorsByMedicalCode = Object.fromEntries(doctorOptions.map((d) => [toLatinDigits(d.medicalCode).trim(), d.id]));
 
   return <AdminPanelClient
     adminName={`${admin.firstName} ${admin.lastName}`}
@@ -38,6 +38,6 @@ export default async function AdminPanelPage() {
     doctors={doctors}
     supportOptions={supportOptions}
     doctorOptions={doctorOptions}
-    suggestDoctor={suggestDoctor}
+    doctorsByMedicalCode={doctorsByMedicalCode}
   />;
 }

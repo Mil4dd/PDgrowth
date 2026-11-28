@@ -38,18 +38,20 @@ type Doctor = {
 
 const faDate = (value: Date) => new Intl.DateTimeFormat("fa-IR", { year: "numeric", month: "short", day: "numeric" }).format(value);
 const statusLabels: Record<string, string> = { ACTIVE: "فعال", WAITING_FOR_GUARDIAN: "منتظر والد", WAITING_FOR_DOCTOR: "منتظر پزشک", FOLLOW_UP: "نیازمند پیگیری", CLOSED: "بسته‌شده" };
+const toLatinDigits = (value: string) => value.replace(/[۰-۹]/g, (char) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(char))).replace(/[٠-٩]/g, (char) => String("٠١٢٣٤٥٦٧٨٩".indexOf(char)));
 
 export function AdminWorkspace({
-  pendingCases, activeCases, doctors, supportOptions, doctorOptions, suggestDoctor, currentSection
+  pendingCases, activeCases, doctors, supportOptions, doctorOptions, doctorsByMedicalCode, currentSection
 }: {
   pendingCases: PendingCase[];
   activeCases: ActiveCase[];
   doctors: Doctor[];
   supportOptions: { id: string; name: string; employeeCode: string }[];
   doctorOptions: DoctorOption[];
-  suggestDoctor: (code: string | null) => string | null;
+  doctorsByMedicalCode: Record<string, string>;
   currentSection?: Section;
 }) {
+  const suggestDoctor = (code: string | null) => code ? doctorsByMedicalCode[toLatinDigits(code).trim()] ?? null : null;
   const section = currentSection ?? "review";
   const withoutDoctor = activeCases.filter((item) => !item.doctors.length).length;
 

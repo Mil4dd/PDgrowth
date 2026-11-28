@@ -8,7 +8,7 @@ import type { DoctorOption } from "@/components/admin/case-review-card";
 const faNumber = new Intl.NumberFormat("fa-IR");
 
 export function AdminPanelClient({
-  adminName, pendingCases, activeCases, doctors, supportOptions, doctorOptions, suggestDoctor
+  adminName, pendingCases, activeCases, doctors, supportOptions, doctorOptions, doctorsByMedicalCode
 }: {
   adminName: string;
   pendingCases: Parameters<typeof AdminWorkspace>[0]["pendingCases"];
@@ -16,7 +16,7 @@ export function AdminPanelClient({
   doctors: Parameters<typeof AdminWorkspace>[0]["doctors"];
   supportOptions: { id: string; name: string; employeeCode: string }[];
   doctorOptions: DoctorOption[];
-  suggestDoctor: (code: string | null) => string | null;
+  doctorsByMedicalCode: Record<string, string>;
 }) {
   const [section, setSection] = useState<Section>("review");
   const withoutDoctor = activeCases.filter((item) => !item.doctors.length).length;
@@ -40,7 +40,7 @@ export function AdminPanelClient({
       doctors={doctors}
       supportOptions={supportOptions}
       doctorOptions={doctorOptions}
-      suggestDoctor={suggestDoctor}
+      doctorsByMedicalCode={doctorsByMedicalCode}
       currentSection={section}
     />
   </PortalShell>;
