@@ -1,0 +1,306 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  SUPPORT
+  DOCTOR
+  GUARDIAN
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum CaseStatus {
+  PENDING_REVIEW
+  ACTIVE
+  WAITING_FOR_GUARDIAN
+  WAITING_FOR_DOCTOR
+  FOLLOW_UP
+  CLOSED
+  ARCHIVED
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ThreadStatus {
+  OPEN
+  WAITING_FOR_GUARDIAN
+  WAITING_FOR_DOCTOR
+  WAITING_FOR_SUPPORT
+  RESOLVED
+  CLOSED
+}
+
+enum MessageVisibility {
+  CASE_MEMBERS
+  SUPPORT_INTERNAL
+  DOCTOR_SUPPORT
+  ADMIN_ONLY
+}
+
+enum OtpPurpose {
+  SIGN_IN
+  SIGN_UP
+  RESET_PASSWORD
+  CHANGE_PHONE
+}
+
+enum ConsentType {
+  TERMS
+  PRIVACY
+  MEDICAL_DATA_PROCESSING
+}
+
+model User {
+  id              String       @id @default(cuid())
+  phone           String       @unique
+  phoneVerifiedAt DateTime?
+  passwordHash    String?
+  role            UserRole
+  status          UserStatus   @default(PENDING)
+  firstName       String
+  lastName        String
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  deletedAt       DateTime?
+  guardianProfile GuardianProfile?
+  doctorProfile   DoctorProfile?
+  supportProfile  SupportProfile?
+  sessions        Session[]
+  messages        Message[]
+  messageVersions MessageVersion[]
+  auditEvents     AuditLog[]    @relation("AuditActor")
+  consents        Consent[]
+  supportCases    CaseSupport[] @relation("SupportAssignee")
+  assignedSupport CaseSupport[] @relation("SupportAssignedBy")
+  doctorCases     CaseDoctor[]
+  caseActivities  CaseActivity[]
+}
+
+model GuardianProfile {
+  id                   String          @id @default(cuid())
+  userId               String          @unique
+  nationalIdCiphertext String
+  nationalIdHash       String          @unique
+  nationalIdLast4      String
+  user                 User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  children             GuardianChild[]
+}
+
+model DoctorProfile {
+  id           String @id @default(cuid())
+  userId       String @unique
+  medicalCode  String @unique
+  pdgrowthCode String @unique
+  specialty    String?
+  isVerified   Boolean @default(false)
+  user         User @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model SupportProfile {
+  id           String @id @default(cuid())
+  userId       String @unique
+  employeeCode String @unique
+  user         User @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model Child {
+  id                   String @id @default(cuid())
+  firstName            String
+  lastName             String
+  nationalIdCiphertext String
+  nationalIdHash       String @unique
+  nationalIdLast4      String
+  birthDate            DateTime
+  gender               String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  guardians            GuardianChild[]
+  cases                PatientCase[]
+}
+
+model GuardianChild {
+  id           String @id @default(cuid())
+  guardianId   String
+  childId      String
+  relationship String
+  isPrimary    Boolean @default(false)
+  guardian     GuardianProfile @relation(fields: [guardianId], references: [id], onDelete: Restrict)
+  child        Child @relation(fields: [childId], references: [id], onDelete: Restrict)
+  @@unique([guardianId, childId])
+  @@index([childId])
+}
+
+model PatientCase {
+  id                         String @id @default(cuid())
+  caseNumber                 String @unique
+  childId                    String
+  status                     CaseStatus @default(PENDING_REVIEW)
+  referringDoctorName        String?
+  referringDoctorMedicalCode String?
+  productBatch               String?
+  campaignCode               String?
+  startedAt                  DateTime?
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+  closedAt                   DateTime?
+  child        Child @relation(fields: [childId], references: [id], onDelete: Restrict)
+  doctors      CaseDoctor[]
+  supporters   CaseSupport[]
+  threads      ConversationThread[]
+  activities   CaseActivity[]
+  @@index([childId, status])
+}
+
+model CaseActivity {
+  id             String     @id @default(cuid())
+  caseId         String
+  authorId       String
+  outcome        String
+  status         CaseStatus
+  publicSummary  String?
+  internalNote   String?
+  nextFollowUpAt DateTime?
+  referToDoctor  Boolean    @default(false)
+  createdAt      DateTime   @default(now())
+  patientCase    PatientCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  author         User        @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  @@index([caseId, createdAt])
+  @@index([authorId, createdAt])
+  @@index([nextFollowUpAt])
+}
+
+model CaseDoctor {
+  id          String @id @default(cuid())
+  caseId      String
+  doctorId    String
+  isPrimary   Boolean @default(false)
+  status      AssignmentStatus @default(ACTIVE)
+  assignedAt  DateTime @default(now())
+  endedAt     DateTime?
+  patientCase PatientCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  doctor      User @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  @@unique([caseId, doctorId])
+  @@index([doctorId, status])
+}
+
+model CaseSupport {
+  id           String @id @default(cuid())
+  caseId       String
+  supportId    String
+  assignedById String
+  isPrimary    Boolean @default(false)
+  status       AssignmentStatus @default(ACTIVE)
+  assignedAt   DateTime @default(now())
+  endedAt      DateTime?
+  patientCase  PatientCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  support      User @relation("SupportAssignee", fields: [supportId], references: [id], onDelete: Restrict)
+  assignedBy   User @relation("SupportAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+  @@unique([caseId, supportId])
+  @@index([supportId, status])
+}
+
+model ConversationThread {
+  id          String @id @default(cuid())
+  caseId      String
+  subject     String
+  status      ThreadStatus @default(OPEN)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  resolvedAt  DateTime?
+  patientCase PatientCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  messages    Message[]
+  @@index([caseId, status])
+}
+
+model Message {
+  id         String @id @default(cuid())
+  threadId   String
+  authorId   String
+  visibility MessageVisibility @default(CASE_MEMBERS)
+  body       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  voidedAt   DateTime?
+  thread     ConversationThread @relation(fields: [threadId], references: [id], onDelete: Restrict)
+  author     User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  versions   MessageVersion[]
+  @@index([threadId, createdAt])
+}
+
+model MessageVersion {
+  id        String @id @default(cuid())
+  messageId String
+  editorId  String
+  body      String
+  reason    String?
+  createdAt DateTime @default(now())
+  message   Message @relation(fields: [messageId], references: [id], onDelete: Restrict)
+  editor    User @relation(fields: [editorId], references: [id], onDelete: Restrict)
+  @@index([messageId, createdAt])
+}
+
+model OtpChallenge {
+  id          String @id @default(cuid())
+  phone       String
+  purpose     OtpPurpose
+  codeHash    String
+  attempts    Int @default(0)
+  maxAttempts Int @default(5)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime @default(now())
+  @@index([phone, purpose, createdAt])
+}
+
+model Session {
+  id        String @id @default(cuid())
+  userId    String
+  tokenHash String @unique
+  userAgent String?
+  ipHash    String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, expiresAt])
+}
+
+model Consent {
+  id         String @id @default(cuid())
+  userId     String
+  type       ConsentType
+  version    String
+  acceptedAt DateTime @default(now())
+  revokedAt  DateTime?
+  user       User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@unique([userId, type, version])
+}
+
+model AuditLog {
+  id         String @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipHash     String?
+  createdAt  DateTime @default(now())
+  actor      User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+}
