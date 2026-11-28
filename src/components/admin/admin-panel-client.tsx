@@ -8,12 +8,14 @@ import type { DoctorOption } from "@/components/admin/case-review-card";
 const faNumber = new Intl.NumberFormat("fa-IR");
 
 export function AdminPanelClient({
-  adminName, pendingCases, activeCases, doctors, supportOptions, doctorOptions, doctorsByMedicalCode
+  adminName, pendingCases, activeCases, allCases, doctors, supports, supportOptions, doctorOptions, doctorsByMedicalCode
 }: {
   adminName: string;
   pendingCases: Parameters<typeof AdminWorkspace>[0]["pendingCases"];
   activeCases: Parameters<typeof AdminWorkspace>[0]["activeCases"];
+  allCases?: Parameters<typeof AdminWorkspace>[0]["allCases"];
   doctors: Parameters<typeof AdminWorkspace>[0]["doctors"];
+  supports?: Parameters<typeof AdminWorkspace>[0]["supports"];
   supportOptions: { id: string; name: string; employeeCode: string }[];
   doctorOptions: DoctorOption[];
   doctorsByMedicalCode: Record<string, string>;
@@ -27,7 +29,10 @@ export function AdminPanelClient({
     nav={[
       { label: "صف بررسی", icon: "✓", active: section === "review", onClick: () => setSection("review"), badge: faNumber.format(pendingCases.length) },
       { label: "پرونده‌های فعال", icon: "●", active: section === "active", onClick: () => setSection("active"), badge: faNumber.format(activeCases.length) },
+      { label: "مدیریت پرونده‌ها", icon: "⚙", active: section === "cases", onClick: () => setSection("cases"), badge: allCases ? faNumber.format(allCases.length) : "—" },
       { label: "پزشکان", icon: "👨‍⚕️", active: section === "doctors", onClick: () => setSection("doctors"), badge: faNumber.format(doctors.length) },
+      { label: "تیم پشتیبانی", icon: "👥", active: section === "support", onClick: () => setSection("support"), badge: supports ? faNumber.format(supports.length) : "—" },
+      { label: "گزارش فعالیت", icon: "📋", active: section === "audit", onClick: () => setSection("audit") },
     ]}
     sidecard={{ title: "توازن، سرعت، کیفیت", text: "هر پرونده منتظر نظارتی دقیق و اختصاص هوشمندانه است.", note: "بازنگری روزانه صفحه سلامت نظام" }}
   >
@@ -37,7 +42,9 @@ export function AdminPanelClient({
     <AdminWorkspace
       pendingCases={pendingCases}
       activeCases={activeCases}
+      allCases={allCases}
       doctors={doctors}
+      supports={supports}
       supportOptions={supportOptions}
       doctorOptions={doctorOptions}
       doctorsByMedicalCode={doctorsByMedicalCode}

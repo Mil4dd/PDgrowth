@@ -2,10 +2,13 @@
 
 import { CaseDoctorAssign } from "@/components/admin/case-doctor-assign";
 import { CaseReviewCard, type DoctorOption } from "@/components/admin/case-review-card";
+import { AdminCaseManagement } from "@/components/admin/admin-case-management";
 import { DoctorCreateForm } from "@/components/admin/doctor-create-form";
+import { AdminAuditLog } from "@/components/admin/admin-audit-log";
+import { AdminSupportManagement } from "@/components/admin/admin-support-management";
 import { PrivacyNote } from "@/components/portal/portal-shell";
 
-export type Section = "review" | "active" | "doctors";
+export type Section = "review" | "active" | "cases" | "doctors" | "support" | "audit";
 
 type PendingCase = {
   id: string;
@@ -27,6 +30,21 @@ type ActiveCase = {
   supporters: { support: { firstName: string; lastName: string } }[];
 };
 
+type AllCase = {
+  id: string;
+  caseNumber: string;
+  status: "PENDING_REVIEW" | "ACTIVE" | "WAITING_FOR_GUARDIAN" | "WAITING_FOR_DOCTOR" | "FOLLOW_UP" | "CLOSED" | "ARCHIVED";
+  createdAt: Date;
+  startedAt: Date | null;
+  closedAt: Date | null;
+  referringDoctorName: string | null;
+  referringDoctorMedicalCode: string | null;
+  child: { firstName: string; lastName: string; nationalIdLast4: string; guardians: { guardian: { user: { firstName: string; lastName: string; phone: string } } }[] };
+  doctors: { doctor: { id: string; firstName: string; lastName: string } }[];
+  supporters: { support: { id: string; firstName: string; lastName: string } }[];
+  activities: { id: string; createdAt: Date; author: { firstName: string; lastName: string }; outcome: string; publicSummary: string | null }[];
+};
+
 type Doctor = {
   id: string;
   firstName: string;
@@ -36,16 +54,37 @@ type Doctor = {
   _count: { doctorCases: number };
 };
 
+type Support = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  status: string;
+  supportProfile: { employeeCode: string } | null;
+  _count: { supportCases: number };
+};
+
+type SupportCase = {
+  id: string;
+  caseNumber: string;
+  status: string;
+  child: { firstName: string; lastName: string };
+};
+
+type SupportWithCases = Support & { cases: SupportCase[] };
+
 const faDate = (value: Date) => new Intl.DateTimeFormat("fa-IR", { year: "numeric", month: "short", day: "numeric" }).format(value);
 const statusLabels: Record<string, string> = { ACTIVE: "فعال", WAITING_FOR_GUARDIAN: "منتظر والد", WAITING_FOR_DOCTOR: "منتظر پزشک", FOLLOW_UP: "نیازمند پیگیری", CLOSED: "بسته‌شده" };
 const toLatinDigits = (value: string) => value.replace(/[۰-۹]/g, (char) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(char))).replace(/[٠-٩]/g, (char) => String("٠١٢٣٤٥٦٧٨٩".indexOf(char)));
 
 export function AdminWorkspace({
-  pendingCases, activeCases, doctors, supportOptions, doctorOptions, doctorsByMedicalCode, currentSection
+  pendingCases, activeCases, allCases, doctors, supports, supportOptions, doctorOptions, doctorsByMedicalCode, currentSection
 }: {
   pendingCases: PendingCase[];
   activeCases: ActiveCase[];
+  allCases?: AllCase[];
   doctors: Doctor[];
+  supports?: SupportWithCases[];
   supportOptions: { id: string; name: string; employeeCode: string }[];
   doctorOptions: DoctorOption[];
   doctorsByMedicalCode: Record<string, string>;
@@ -97,6 +136,18 @@ export function AdminWorkspace({
         <DoctorCreateForm />
       </div>
     </section>;
+  }
+
+  if (section === "cases" && allCases) {
+    return <AdminCaseManagement allCases={allCases} supportOptions={supportOptions} doctorOptions={doctorOptions} />;
+  }
+
+  if (section === "support" && supports) {
+    return <AdminSupportManagement supports={supports} supportsByEmployeeCode={Object.fromEntries(supports.map((s) => [s.supportProfile?.employeeCode || "", s.id]))} />;
+  }
+
+  if (section === "audit") {
+    return <AdminAuditLog />;
   }
 
   return <section className="pt-card">
