@@ -4,18 +4,27 @@ import { getCurrentUser } from "@/lib/auth";
 import { toLatinDigits } from "@/lib/case-doctor";
 import { db } from "@/lib/db";
 
+const childSummary = {
+  firstName: true, lastName: true, nationalIdLast4: true,
+  guardians: {
+    where: { isPrimary: true },
+    select: { guardian: { select: { user: { select: { firstName: true, lastName: true, phone: true } } } } },
+  },
+} as const;
+
 export default async function AdminPanelPage() {
   const admin = await getCurrentUser();
   if (!admin) redirect("/login");
   if (admin.role !== "ADMIN") redirect(`/panel/${admin.role.toLowerCase()}`);
   const [cases, supportUsers, supportUsersWithCases, activeCases, allCases, doctors] = await Promise.all([
-    db.patientCase.findMany({ where: { status: "PENDING_REVIEW" }, orderBy: { createdAt: "asc" }, include: { child: { include: { guardians: { where: { isPrimary: true }, include: { guardian: { include: { user: true } } } } } } } }),
-    db.user.findMany({ where: { role: "SUPPORT", status: "ACTIVE", supportProfile: { isNot: null } }, orderBy: { firstName: "asc" }, include: { supportProfile: true } }),
+    db.patientCase.findMany({ where: { status: "PENDING_REVIEW" }, orderBy: { createdAt: "asc" }, include: { child: { select: childSummary } } }),
+    db.user.findMany({ where: { role: "SUPPORT", status: "ACTIVE", supportProfile: { isNot: null } }, orderBy: { firstName: "asc" }, select: { id: true, firstName: true, lastName: true, supportProfile: { select: { employeeCode: true } } } }),
     db.user.findMany({
       where: { role: "SUPPORT", supportProfile: { isNot: null } },
       orderBy: { firstName: "asc" },
-      include: {
-        supportProfile: true,
+      select: {
+        id: true, firstName: true, lastName: true, phone: true, status: true,
+        supportProfile: { select: { employeeCode: true } },
         supportCases: {
           where: { status: "ACTIVE" },
           select: {
@@ -46,7 +55,7 @@ export default async function AdminPanelPage() {
     db.patientCase.findMany({
       orderBy: { createdAt: "desc" },
       include: {
-        child: { include: { guardians: { where: { isPrimary: true }, include: { guardian: { include: { user: true } } } } } },
+        child: { select: childSummary },
         doctors: { where: { status: "ACTIVE" }, select: { doctor: { select: { id: true, firstName: true, lastName: true } } } },
         supporters: { where: { status: "ACTIVE" }, select: { support: { select: { id: true, firstName: true, lastName: true } } } },
         activities: { orderBy: { createdAt: "desc" }, take: 5, select: { id: true, createdAt: true, author: { select: { firstName: true, lastName: true } }, outcome: true, publicSummary: true } },

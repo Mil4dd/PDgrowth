@@ -3,8 +3,6 @@
 import { useMemo, useState } from "react";
 import { PrivacyNote } from "@/components/portal/portal-shell";
 
-export type Section = "patients" | "about";
-
 export type CaseItem = {
   id: string;
   caseNumber: string;
@@ -33,8 +31,9 @@ function childAge(birthDate: Date) {
   return rest ? `${faNumber(years)} سال و ${faNumber(rest)} ماه` : `${faNumber(years)} سال`;
 }
 
-export function DoctorWorkspace({ cases, attentionCount, currentSection }: { cases: CaseItem[]; attentionCount: number; currentSection?: Section }) {
-  const section = currentSection ?? "patients";
+export function DoctorWorkspace({ cases, attentionCount, onConversation }: {
+  cases: CaseItem[]; attentionCount: number; onConversation: (caseId: string) => void;
+}) {
   const [query, setQuery] = useState("");
 
   const visible = useMemo(() => {
@@ -46,17 +45,10 @@ export function DoctorWorkspace({ cases, attentionCount, currentSection }: { cas
   const needsAttentionCases = visible.filter((item) => item.needsAttention);
   const normalCases = visible.filter((item) => !item.needsAttention);
 
-  if (section === "about") {
-    return <section className="pt-card">
-      <div className="pt-cardhead"><h2>درباره پزشک</h2></div>
-      <p className="pt-empty">معلومات پزشک و آمار کارکردی اینجا نمایش داده می‌شود.</p>
-    </section>;
-  }
-
   return <div className="pt-columns">
     <div>
       <section className="pt-card">
-        <div className="pt-cardhead"><div><h2>بیماران من</h2><span className="pt-sub">{faNumber(visible.length)} پرونده</span></div></div>
+        <div className="pt-cardhead"><div><h2>بیماران معرفی‌شدهٔ شما</h2><span className="pt-sub">{faNumber(visible.length)} پرونده</span></div></div>
         <div className="pt-toolbar">
           <input className="pt-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو با نام، شماره پرونده…" aria-label="جست‌وجو در بیماران" />
         </div>
@@ -71,6 +63,7 @@ export function DoctorWorkspace({ cases, attentionCount, currentSection }: { cas
             </div>
             <p style={{ fontSize: "9px", color: "#b65e4a", marginBottom: "8px" }}>تیم پشتیبانی این پرونده را برای بررسی شما علامت‌گذاری کرده است.</p>
             {item.activities.length ? <details style={{ fontSize: "9px" }}><summary style={{ color: "#288579", fontWeight: 700, cursor: "pointer" }}>گزارش‌های پشتیبانی ({faNumber(item.activities.length)}) </summary><div style={{ marginTop: "8px", display: "grid", gap: "6px" }}>{item.activities.slice(0, 3).map((activity) => <div key={activity.id}><b style={{ fontSize: "9px", display: "block", marginBottom: "2px" }}>{activity.outcome}{activity.referToDoctor ? " · ارجاع به پزشک" : ""}</b>{activity.publicSummary ? <p style={{ fontSize: "9px", color: "#4d6662", margin: "2px 0" }}>{activity.publicSummary}</p> : null}<small style={{ color: "#718685", fontSize: "8px" }}>{activity.author.firstName} {activity.author.lastName} · {formatDate(activity.createdAt)}</small></div>)}</div></details> : null}
+            <button type="button" className="button button-secondary" onClick={() => onConversation(item.id)}>گفتگوی پرونده</button>
           </article>)}
           {normalCases.map((item) => <article style={{ padding: "10px", border: "1px solid #e5eeea", borderRadius: "12px", background: "#fff" }} key={item.id}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
@@ -82,6 +75,7 @@ export function DoctorWorkspace({ cases, attentionCount, currentSection }: { cas
               <div><span style={{ fontWeight: 600 }}>سن و جنسیت</span>: {childAge(item.child.birthDate)} {item.child.gender === "male" ? "پسر" : item.child.gender === "female" ? "دختر" : "—"}</div>
               <div><span style={{ fontWeight: 600 }}>سرپرست</span>: {item.guardian ? `${item.guardian.guardian.user.firstName} ${item.guardian.guardian.user.lastName}` : "—"}</div>
             </div>
+            <button type="button" className="button button-secondary" onClick={() => onConversation(item.id)}>گفتگوی پرونده</button>
           </article>)}
         </div> : <p className="pt-empty">{cases.length ? "موردی با این فیلتر پیدا نشد." : "هنوز بیماری به شما تخصیص داده نشده است."}</p>}
         <div className="pt-foot"><span>نمایش {faNumber(visible.length)} مورد از {faNumber(cases.length)} پرونده</span></div>

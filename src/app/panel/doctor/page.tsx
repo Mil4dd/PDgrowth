@@ -38,5 +38,10 @@ export default async function DoctorPanelPage() {
   }).sort((a, b) => Number(b.needsAttention) - Number(a.needsAttention));
   const attentionCount = cases.filter((item) => item.needsAttention).length;
 
-  return <DoctorPanelClient firstName={doctor.firstName} lastName={doctor.lastName} cases={cases} attentionCount={attentionCount} />;
+  const profile = await db.doctorProfile.findUnique({
+    where: { userId: doctor.id },
+    select: { medicalCode: true, specialty: true, isVerified: true },
+  });
+  return <DoctorPanelClient firstName={doctor.firstName} lastName={doctor.lastName} phone={doctor.phone}
+    profile={profile} cases={cases} attentionCount={attentionCount} />;
 }

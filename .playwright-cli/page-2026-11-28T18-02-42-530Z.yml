@@ -1,0 +1,152 @@
+- generic [ref=f1e1]:
+  - main [ref=f1e3]:
+    - generic [ref=f1e4]:
+      - generic [ref=f1e5]: Admin / صفحه مدیریت
+      - generic [ref=f1e6]:
+        - generic [aria-hidden] [ref=f1e7]: م
+        - generic [ref=f1e8]: مدیر سامانه
+        - button "خروج" [ref=f1e10] [cursor=pointer]
+    - navigation "صفحه مدیریت" [ref=f1e11]:
+      - button "صف بررسی" [ref=f1e12] [cursor=pointer]
+      - button "پرونده‌های فعال" [ref=f1e13] [cursor=pointer]
+      - button "مدیریت پرونده‌ها" [ref=f1e14] [cursor=pointer]
+      - button "پزشکان" [ref=f1e15] [cursor=pointer]
+      - button "تیم پشتیبانی" [ref=f1e16] [cursor=pointer]
+      - button "مدیریت کاربران" [active] [ref=f1e17] [cursor=pointer]
+      - button "گزارش فعالیت" [ref=f1e18] [cursor=pointer]
+    - generic [ref=f1e49]:
+      - heading "مدیریت کاربران" [level=2] [ref=f1e51]
+      - region "بیماران و سرپرستان" [ref=f1e52]:
+        - heading "بیماران و سرپرستان" [level=3] [ref=f1e53]
+        - region "بیماران و سرپرستان" [ref=f1e54]:
+          - table "بیماران و سرپرستان" [ref=f1e55]:
+            - rowgroup [ref=f1e62]:
+              - row [ref=f1e63]:
+                - columnheader "نام" [ref=f1e64]
+                - columnheader "شماره تلفن، صعودی" [ref=f1e65]:
+                  - button "شماره تلفن، صعودی" [ref=f1e66] [cursor=pointer]:
+                    - text: شماره تلفن
+                    - generic [aria-hidden] [ref=f1e67]: ↕
+                - columnheader "نقش، صعودی" [ref=f1e68]:
+                  - button "نقش، صعودی" [ref=f1e69] [cursor=pointer]:
+                    - text: نقش
+                    - generic [aria-hidden] [ref=f1e70]: ↕
+                - columnheader "تاریخ عضویت، صعودی" [ref=f1e71]:
+                  - button "تاریخ عضویت، صعودی" [ref=f1e72] [cursor=pointer]:
+                    - text: تاریخ عضویت
+                    - generic [aria-hidden] [ref=f1e73]: ↕
+                - columnheader "عملیات" [ref=f1e74]
+            - rowgroup [ref=f1e75]:
+              - row [ref=f1e76]:
+                - rowheader "سرپرست آزمایشی" [ref=f1e77]
+                - cell "+989121111111" [ref=f1e78]
+                - cell "سرپرست" [ref=f1e79]
+                - cell [ref=f1e81]:
+                  - time [ref=f1e82]: ۷ آذر ۱۴۰۵
+                - cell [ref=f1e83]:
+                  - button "ویرایش سرپرست آزمایشی، +989121111111" [ref=f1e84] [cursor=pointer]: ویرایش
+              - row [ref=f1e85]:
+                - rowheader "والد آزمایشی" [ref=f1e86]
+                - cell "+989121234567" [ref=f1e87]
+                - cell "سرپرست" [ref=f1e88]
+                - cell [ref=f1e90]:
+                  - time [ref=f1e91]: ۷ آذر ۱۴۰۵
+                - cell [ref=f1e92]:
+                  - button "ویرایش والد آزمایشی، +989121234567" [ref=f1e93] [cursor=pointer]: ویرایش
+      - region "پشتیبان‌ها" [ref=f1e94]:
+        - heading "پشتیبان‌ها" [level=3] [ref=f1e95]
+        - region "پشتیبان‌ها" [ref=f1e96]:
+          - table "پشتیبان‌ها" [ref=f1e97]:
+            - rowgroup [ref=f1e104]:
+              - row [ref=f1e105]:
+                - columnheader "نام" [ref=f1e106]
+                - columnheader "شماره تلفن، صعودی" [ref=f1e107]:
+                  - button "شماره تلفن، صعودی" [ref=f1e108] [cursor=pointer]:
+                    - text: شماره تلفن
+                    - generic [aria-hidden] [ref=f1e109]: ↕
+                - columnheader "نقش، صعودی" [ref=f1e110]:
+                  - button "نقش، صعودی" [ref=f1e111] [cursor=pointer]:
+                    - text: نقش
+                    - generic [aria-hidden] [ref=f1e112]: ↕
+                - columnheader "تاریخ عضویت، صعودی" [ref=f1e113]:
+                  - button "تاریخ عضویت، صعودی" [ref=f1e114] [cursor=pointer]:
+                    - text: تاریخ عضویت
+                    - generic [aria-hidden] [ref=f1e115]: ↕
+                - columnheader "عملیات" [ref=f1e116]
+            - rowgroup [ref=f1e117]:
+              - row [ref=f1e118]:
+                - rowheader "سارا محمدی" [ref=f1e119]
+                - cell "+989120000002" [ref=f1e120]
+                - cell "پشتیبان" [ref=f1e121]
+                - cell [ref=f1e123]:
+                  - time [ref=f1e124]: ۷ آذر ۱۴۰۵
+                - cell [ref=f1e125]:
+                  - button "ویرایش سارا محمدی، +989120000002" [ref=f1e126] [cursor=pointer]: ویرایش
+              - row [ref=f1e127]:
+                - rowheader "علی رضایی" [ref=f1e128]
+                - cell "+989120000003" [ref=f1e129]
+                - cell "پشتیبان" [ref=f1e130]
+                - cell [ref=f1e132]:
+                  - time [ref=f1e133]: ۷ آذر ۱۴۰۵
+                - cell [ref=f1e134]:
+                  - button "ویرایش علی رضایی، +989120000003" [ref=f1e135] [cursor=pointer]: ویرایش
+      - region "پزشکان" [ref=f1e136]:
+        - heading "پزشکان" [level=3] [ref=f1e137]
+        - region "پزشکان" [ref=f1e138]:
+          - table "پزشکان" [ref=f1e139]:
+            - rowgroup [ref=f1e146]:
+              - row [ref=f1e147]:
+                - columnheader "نام" [ref=f1e148]
+                - columnheader "شماره تلفن، صعودی" [ref=f1e149]:
+                  - button "شماره تلفن، صعودی" [ref=f1e150] [cursor=pointer]:
+                    - text: شماره تلفن
+                    - generic [aria-hidden] [ref=f1e151]: ↕
+                - columnheader "نقش، صعودی" [ref=f1e152]:
+                  - button "نقش، صعودی" [ref=f1e153] [cursor=pointer]:
+                    - text: نقش
+                    - generic [aria-hidden] [ref=f1e154]: ↕
+                - columnheader "تاریخ عضویت، صعودی" [ref=f1e155]:
+                  - button "تاریخ عضویت، صعودی" [ref=f1e156] [cursor=pointer]:
+                    - text: تاریخ عضویت
+                    - generic [aria-hidden] [ref=f1e157]: ↕
+                - columnheader "عملیات" [ref=f1e158]
+            - rowgroup [ref=f1e159]:
+              - row [ref=f1e160]:
+                - rowheader "احمد احمدی" [ref=f1e161]
+                - cell "+989120000004" [ref=f1e162]
+                - cell "پزشک" [ref=f1e163]
+                - cell [ref=f1e165]:
+                  - time [ref=f1e166]: ۷ آذر ۱۴۰۵
+                - cell [ref=f1e167]:
+                  - button "ویرایش احمد احمدی، +989120000004" [ref=f1e168] [cursor=pointer]: ویرایش
+      - region "مدیران" [ref=f1e169]:
+        - heading "مدیران" [level=3] [ref=f1e170]
+        - region "مدیران" [ref=f1e171]:
+          - table "مدیران" [ref=f1e172]:
+            - rowgroup [ref=f1e179]:
+              - row [ref=f1e180]:
+                - columnheader "نام" [ref=f1e181]
+                - columnheader "شماره تلفن، صعودی" [ref=f1e182]:
+                  - button "شماره تلفن، صعودی" [ref=f1e183] [cursor=pointer]:
+                    - text: شماره تلفن
+                    - generic [aria-hidden] [ref=f1e184]: ↕
+                - columnheader "نقش، صعودی" [ref=f1e185]:
+                  - button "نقش، صعودی" [ref=f1e186] [cursor=pointer]:
+                    - text: نقش
+                    - generic [aria-hidden] [ref=f1e187]: ↕
+                - columnheader "تاریخ عضویت، صعودی" [ref=f1e188]:
+                  - button "تاریخ عضویت، صعودی" [ref=f1e189] [cursor=pointer]:
+                    - text: تاریخ عضویت
+                    - generic [aria-hidden] [ref=f1e190]: ↕
+                - columnheader "عملیات" [ref=f1e191]
+            - rowgroup [ref=f1e192]:
+              - row [ref=f1e193]:
+                - rowheader "مدیر سامانه" [ref=f1e194]
+                - cell "+989120000001" [ref=f1e195]
+                - cell "مدیر" [ref=f1e196]
+                - cell [ref=f1e198]:
+                  - time [ref=f1e199]: ۷ آذر ۱۴۰۵
+                - cell [ref=f1e200]:
+                  - button "ویرایش مدیر سامانه، +989120000001" [ref=f1e201] [cursor=pointer]: ویرایش
+  - button "Open Next.js Dev Tools" [ref=f1e44] [cursor=pointer]
+  - alert [ref=f1e48]

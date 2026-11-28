@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { PersianDatePicker } from "@/components/portal/persian-date-picker";
 
 const steps = ["سرپرست", "کودک", "پزشک"];
 
@@ -39,7 +40,7 @@ export function GuardianOnboardingForm() {
       </div>
       <div hidden={step !== 1} className="onboarding-step">
         <div className="form-heading"><h2>مشخصات کودک</h2><p>اطلاعات دقیق کودک صاحب پرونده را وارد کنید.</p></div>
-        <div className="form-grid"><label>نام کودک<input name="childFirstName" required={step === 1} /></label><label>نام خانوادگی<input name="childLastName" required={step === 1} /></label><label>کد ملی کودک<input name="childNationalId" inputMode="numeric" maxLength={10} dir="ltr" required={step === 1} /></label><label>تاریخ تولد<input name="birthDate" type="date" required={step === 1} /></label><label className="full">جنسیت<select name="gender" defaultValue="unspecified"><option value="unspecified">تمایل ندارم اعلام کنم</option><option value="female">دختر</option><option value="male">پسر</option></select></label></div>
+        <div className="form-grid"><label>نام کودک<input name="childFirstName" required={step === 1} /></label><label>نام خانوادگی<input name="childLastName" required={step === 1} /></label><label>کد ملی کودک<input name="childNationalId" inputMode="numeric" maxLength={10} dir="ltr" required={step === 1} /></label><PersianDatePicker label="تاریخ تولد" name="birthDate" kind="birth" required={step === 1} /><label className="full">جنسیت<select name="gender" defaultValue="unspecified"><option value="unspecified">تمایل ندارم اعلام کنم</option><option value="female">دختر</option><option value="male">پسر</option></select></label></div>
       </div>
       <div hidden={step !== 2} className="onboarding-step">
         <div className="form-heading"><h2>پزشک کودک</h2><p>پشتیبانی پس از بررسی، ارتباط پرونده با پزشک را تأیید می‌کند.</p></div>

@@ -1,6 +1,17 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { ROLE_LABELS, faDate, formatAction, getEntityLabel } from "@/lib/audit-log-format";
+import type { Prisma, UserRole } from "../../../../../generated/prisma/client";
+
+const roles = new Set<string>(["ADMIN", "DOCTOR", "SUPPORT", "GUARDIAN"]);
+
+function csvRow(cells: string[]) {
+  return cells.map((cell) => {
+    const safe = /^[\s\uFEFF]*[=+\-@＝＋－＠]|^[\t\r\n]/u.test(cell) ? `'${cell}` : cell;
+    return `"${safe.replace(/"/g, '""')}"`;
+  }).join(",");
+}
 
 export async function GET(request: Request) {
   const admin = await getCurrentUser();
@@ -16,6 +27,12 @@ export async function GET(request: Request) {
   // Parse filters
   const startDate = url.searchParams.get("startDate");
   const endDate = url.searchParams.get("endDate");
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
+  const from = startDate ? new Date(dateOnly.test(startDate) ? `${startDate}T00:00:00+03:30` : startDate) : undefined;
+  const to = endDate ? new Date(dateOnly.test(endDate) ? `${endDate}T23:59:59.999+03:30` : endDate) : undefined;
+  if ((from && Number.isNaN(from.getTime())) || (to && Number.isNaN(to.getTime())) || (from && to && from > to)) {
+    return NextResponse.json({ error: "بازهٔ تاریخ معتبر نیست." }, { status: 400 });
+  }
   const actionType = url.searchParams.get("actionType");
   const userRole = url.searchParams.get("userRole");
   const search = url.searchParams.get("search");
@@ -23,18 +40,9 @@ export async function GET(request: Request) {
   const sortOrder = url.searchParams.get("sortOrder") || "desc";
 
   // Build where clause
-  const where: any = {};
+  const where: Prisma.AuditLogWhereInput = {};
 
-  if (startDate) {
-    where.createdAt = { gte: new Date(startDate) };
-  }
-  if (endDate) {
-    if (where.createdAt) {
-      where.createdAt.lte = new Date(endDate);
-    } else {
-      where.createdAt = { lte: new Date(endDate) };
-    }
-  }
+  if (from || to) where.createdAt = { gte: from, lte: to };
 
   if (actionType && actionType !== "ALL") {
     where.action = actionType;
@@ -49,30 +57,48 @@ export async function GET(request: Request) {
   }
 
   if (userRole && userRole !== "ALL") {
-    where.actor = {
-      ...(where.actor || {}),
-      role: userRole,
-    };
+    if (!roles.has(userRole)) return NextResponse.json({ error: "نقش کاربر معتبر نیست." }, { status: 400 });
+    where.actor = { role: userRole as UserRole };
   }
 
-  // Build order by
-  let orderBy: any = { createdAt: sortOrder === "asc" ? "asc" : "desc" };
+  const direction = sortOrder === "asc" ? "asc" : "desc";
+  let orderBy: Prisma.AuditLogOrderByWithRelationInput = { createdAt: direction };
   if (sortBy === "action") {
-    orderBy = { action: sortOrder === "asc" ? "asc" : "desc" };
+    orderBy = { action: direction };
   } else if (sortBy === "user") {
-    orderBy = { actor: { lastName: sortOrder === "asc" ? "asc" : "desc" } };
+    orderBy = { actor: { lastName: direction } };
+  }
+
+  const query = {
+    where,
+    include: { actor: { select: { firstName: true, lastName: true, role: true } } },
+    orderBy: [orderBy, { id: "desc" }],
+  } satisfies Prisma.AuditLogFindManyArgs;
+
+  if (url.searchParams.get("format") === "csv") {
+    const logs = await db.auditLog.findMany(query);
+    const rows = [csvRow(["تاریخ و زمان", "کاربر", "نقش", "عملیات", "منبع", "جزئیات"])];
+    for (const log of logs) {
+      rows.push(csvRow([
+        faDate(log.createdAt),
+        log.actor ? `${log.actor.firstName} ${log.actor.lastName}` : "سیستم",
+        ROLE_LABELS[log.actor?.role ?? "SYSTEM"],
+        formatAction(log.action),
+        getEntityLabel(log.entityType, log.entityId),
+        JSON.stringify(log.metadata ?? {}),
+      ]));
+    }
+    return new Response(`\uFEFF${rows.join("\r\n")}\r\n`, {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="audit-logs.csv"',
+        "Cache-Control": "private, no-store",
+      },
+    });
   }
 
   const [logs, total] = await Promise.all([
-    db.auditLog.findMany({
-      where,
-      include: {
-        actor: { select: { id: true, firstName: true, lastName: true, role: true } },
-      },
-      orderBy,
-      skip,
-      take: limit,
-    }),
+    db.auditLog.findMany({ ...query, skip, take: limit }),
     db.auditLog.count({ where }),
   ]);
 

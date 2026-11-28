@@ -48,11 +48,21 @@ export async function createSession(userId: string) {
 export async function getCurrentUser() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const session = await db.session.findUnique({ where: { tokenHash: hashSecret(token) }, include: { user: true } });
-  if (!session || session.revokedAt || session.expiresAt <= new Date() || session.user.deletedAt) return null;
+  const session = await db.session.findUnique({
+    where: { tokenHash: hashSecret(token) },
+    select: {
+      revokedAt: true, expiresAt: true,
+      user: { select: { id: true, role: true, status: true, deletedAt: true, firstName: true, lastName: true, phone: true } },
+    },
+  });
+  if (!session || session.revokedAt || session.expiresAt <= new Date() || session.user.deletedAt || session.user.status !== "ACTIVE") return null;
   return session.user;
 }
 
 export function rolePath(role: "ADMIN" | "SUPPORT" | "DOCTOR" | "GUARDIAN") {
   return `/panel/${role.toLowerCase()}`;
+}
+
+export async function hasPassword(userId: string) {
+  return (await db.user.count({ where: { id: userId, passwordHash: { not: null } } })) > 0;
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Image from "next/image";
 import { LogoutButton } from "@/components/portal/logout-button";
 import "./portal.css";
 
@@ -21,7 +22,7 @@ function NavLink({ item, children, className }: { item: PortalNavItem; children:
 export function PortalShell({ brandSubtitle, navLabel, nav, crumb, user, sidecard, children }: PortalShellProps) {
   return <div className="pt-shell">
     <aside className="pt-sidebar">
-      <div className="pt-brand"><div className="pt-logo">PD</div><div><b>PD Growth</b><small>{brandSubtitle}</small></div></div>
+      <div className="pt-brand"><BrandLogo /><div><b>PD Growth</b><small>{brandSubtitle}</small></div></div>
       <div>
         <div className="pt-navlabel">{navLabel}</div>
         <nav className="pt-nav" aria-label={navLabel}>
@@ -32,7 +33,7 @@ export function PortalShell({ brandSubtitle, navLabel, nav, crumb, user, sidecar
     </aside>
     <main className="pt-main" id="top">
       <header className="pt-top">
-        <span className="pt-crumb">{crumb}</span>
+        <div className="pt-top-brand"><BrandLogo /><span className="pt-crumb">{crumb}</span></div>
         <div className="pt-profile"><div className="pt-avatar" aria-hidden="true">{user.name.slice(0, 1)}</div><div><b>{user.name}</b><small>{user.roleLabel}</small></div><LogoutButton /></div>
       </header>
       <nav className="pt-mobile-nav" aria-label={navLabel}>{nav.map((item) => <NavLink key={item.href || item.label} item={item} className={item.active ? "active" : undefined}>{item.label}</NavLink>)}</nav>
@@ -41,8 +42,16 @@ export function PortalShell({ brandSubtitle, navLabel, nav, crumb, user, sidecar
   </div>;
 }
 
-export function PortalHero({ eyebrow, title, text, children }: { eyebrow: string; title: ReactNode; text: ReactNode; children?: ReactNode }) {
-  return <section className="pt-welcome"><div className="pt-welcome-copy"><span className="pt-eyebrow">{eyebrow}</span><h1>{title}</h1><p>{text}</p>{children}</div></section>;
+function BrandLogo() {
+  return <span className="pt-logo"><Image src="/brand-logo" unoptimized alt="لوگوی PD Growth" width={41} height={41} /></span>;
+}
+
+export function SharedPortalBanner() {
+  return <div className="guardian-portal-photo"><Image src="/api/portal-banner" unoptimized alt="بنر مناسبتی PD Growth" fill /></div>;
+}
+
+export function PortalHero({ eyebrow, title, text, children, sharedBanner = false }: { eyebrow: string; title: ReactNode; text: ReactNode; children?: ReactNode; sharedBanner?: boolean }) {
+  return <section className={`pt-welcome${sharedBanner ? " guardian-portal-hero" : ""}`}><div className="pt-welcome-copy"><span className="pt-eyebrow">{eyebrow}</span><h1>{title}</h1><p>{text}</p>{children}</div>{sharedBanner ? <SharedPortalBanner /> : null}</section>;
 }
 
 export function PrivacyNote({ title, children }: { title: string; children: ReactNode }) {

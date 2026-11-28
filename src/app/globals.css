@@ -201,3 +201,78 @@ h1 { margin: 16px 0; color: var(--ink); font-size: clamp(2.2rem,6vw,4.8rem); lin
 .doctor-case-card .activity-history > div[data-referral] i { background: #d9a43f; }
 .doctor-empty-history { margin: 0; color: #8a9893; font-size: .7rem; }
 .support-case-card header > strong[data-status="WAITING_FOR_GUARDIAN"] { color: #5b6f8a; background: #edf1f7; }
+.case-conversation {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  width: 100%;
+  margin-block: 24px;
+  padding: clamp(16px, 4vw, 32px);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  overflow-wrap: anywhere;
+}
+.case-conversation .case-overview { width: 100%; margin: 0; }
+.case-conversation > div[aria-live], .case-message-form, .case-message-list { width: 100%; }
+.case-message-form, .case-message-list { display: grid; gap: 12px; }
+.case-message-form textarea { width: 100%; padding: 12px; font: inherit; border: 1px solid var(--muted); border-radius: 10px; }
+.case-message-form button { justify-self: start; }
+.case-message-list { list-style: none; padding: 0; }
+.case-message-list li { padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.case-message-list time { display: block; color: var(--muted); font-size: .875rem; }
+.case-message-list p { margin-block: 8px 0; white-space: pre-wrap; }
+.persian-date-picker {
+  position: relative;
+  min-width: 0;
+  --calendar-ink: #173f43;
+  --calendar-muted: #526b66;
+  --calendar-line: #dce8e2;
+  --calendar-accent: #23675d;
+  --calendar-soft: #eaf5f1;
+}
+.persian-date-trigger {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 7px 11px;
+  border: 1px solid var(--calendar-line); border-radius: 10px; background: #fff;
+  color: var(--calendar-ink); font: inherit; font-size: .875rem; text-align: start; cursor: pointer;
+}
+.persian-date-trigger svg { flex: 0 0 18px; width: 18px; height: 18px; color: var(--calendar-accent); }
+.persian-date-trigger[aria-expanded="true"], .persian-date-trigger:hover { border-color: var(--calendar-accent); }
+.persian-date-trigger[data-invalid="true"] { border-color: #a64236; }
+.persian-date-error { display: block; margin-block-start: 4px; color: #a64236; }
+.persian-date-label { font-weight: 700; }
+.persian-date-caption { margin-inline-start: auto; color: var(--calendar-accent); text-align: end; }
+.persian-date-validation { position: absolute; width: 1px !important; min-height: 0 !important; height: 1px; opacity: 0; pointer-events: none; }
+.persian-date-panel {
+  position: fixed; inset: auto; margin: 0; box-sizing: border-box;
+  width: min(23rem, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
+  padding: 12px; border: 1px solid var(--calendar-line); border-radius: 16px;
+  background: #fff; color: var(--calendar-ink); font: inherit; font-size: .875rem;
+  box-shadow: 0 14px 40px #183b3829, 0 3px 10px #183b3812;
+}
+.persian-date-panel button { border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.persian-date-panel button:disabled { color: #788c87; opacity: .55; cursor: default; }
+.persian-date-panel button:not(:disabled):hover { background: var(--calendar-soft); }
+.persian-date-picker :is(button, select):focus-visible { outline: 2px solid var(--calendar-accent); outline-offset: 1px; }
+.persian-date-header { display: grid; grid-template-columns: 44px 1fr 44px; gap: 4px; align-items: center; margin-block-end: 6px; }
+.persian-date-panel .persian-date-nav { min-height: 44px; font-size: 1.75rem; color: var(--calendar-accent); }
+.persian-date-panel .persian-date-month { min-height: 44px; font-weight: 800; font-size: 1rem; }
+.persian-date-chevron { display: inline-block; width: 6px; height: 6px; margin-inline-start: 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.persian-date-week, .persian-date-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
+.persian-date-week { padding-block: 4px; color: var(--calendar-muted); font-size: .75rem; }
+.persian-date-week abbr { text-decoration: none; }
+.persian-date-days > * { min-height: 42px; }
+.persian-date-days button[aria-current="date"] { box-shadow: inset 0 0 0 1px var(--calendar-accent); }
+.persian-date-days button[aria-pressed="true"], .persian-date-months button[aria-pressed="true"] { color: #fff; background: var(--calendar-accent); }
+.persian-date-panel button[aria-pressed="true"]:not(:disabled):hover { background: #194f48; color: #fff; }
+.persian-date-jump { display: grid; gap: 8px; }
+.persian-date-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.persian-date-months button { min-height: 44px; }
+.persian-date-time { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-block-start: 8px; }
+.persian-date-panel label { display: grid; gap: 4px; }
+.persian-date-panel select { width: 100%; min-height: 44px; border: 1px solid var(--calendar-line); border-radius: 8px; background: #fff; padding-inline: 8px; color: inherit; font: inherit; }
+.persian-date-actions { display: flex; align-items: center; gap: 4px; margin-block-start: 8px; border-block-start: 1px solid var(--calendar-line); padding-block-start: 4px; }
+.persian-date-actions button { min-height: 44px; padding-inline: 10px; color: var(--calendar-accent); font-weight: 700; }
+.persian-date-actions .persian-date-apply { margin-inline-start: auto; background: var(--calendar-accent); color: #fff; }
+.persian-date-actions .persian-date-apply:not(:disabled):hover { background: #194f48; color: #fff; }
+.form-grid > .persian-date-picker, .pt-formgrid > .persian-date-picker { grid-column: 1 / -1; }

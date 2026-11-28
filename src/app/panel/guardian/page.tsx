@@ -1,16 +1,189 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { PortalShell, SharedPortalBanner } from "@/components/portal/portal-shell";
+import { CaseMessages } from "@/components/portal/case-messages";
 import { GuardianOnboardingForm } from "@/components/onboarding/guardian-onboarding-form";
 import { SetPasswordForm } from "@/components/auth/set-password-form";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, hasPassword } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { defaultGuardianContent, parseGuardianContent } from "@/lib/guardian-content";
+import type { CaseStatus } from "../../../../generated/prisma/client";
 
-export default async function GuardianPanelPage() {
+const statusLabels: Record<CaseStatus, string> = {
+  PENDING_REVIEW: "در انتظار بررسی",
+  ACTIVE: "فعال",
+  WAITING_FOR_GUARDIAN: "در انتظار پاسخ سرپرست",
+  WAITING_FOR_DOCTOR: "در انتظار پاسخ پزشک",
+  FOLLOW_UP: "در حال پیگیری",
+  CLOSED: "بسته‌شده",
+  ARCHIVED: "بایگانی‌شده",
+};
+const dateFormat = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeZone: "Asia/Tehran" });
+
+const tabs = [
+  { key: "home", label: "خانه", icon: "⌂", href: "/panel/guardian" },
+  { key: "faq", label: "پرسش‌های پرتکرار", icon: "؟", href: "/panel/guardian?section=faq" },
+  { key: "contact", label: "درخواست‌ها و پیام", icon: "✎", href: "/panel/guardian?section=contact" },
+  { key: "cases", label: "روند حمایت من", icon: "▤", href: "/panel/guardian?section=cases" },
+  { key: "profile", label: "اطلاعات من و پزشک", icon: "♙", href: "/panel/guardian?section=profile" },
+] as const;
+const contactHref = "/panel/guardian?section=contact";
+
+export default async function GuardianPanelPage({ searchParams }: {
+  searchParams: Promise<{ section?: string | string[]; case?: string | string[]; intent?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "GUARDIAN") redirect(`/panel/${user.role.toLowerCase()}`);
-  const guardian = await db.guardianProfile.findUnique({ where: { userId: user.id }, include: { children: { include: { child: { include: { cases: { orderBy: { createdAt: "desc" } } } } } } } });
+  if (user.status !== "ACTIVE") redirect("/login");
+  const guardian = await db.guardianProfile.findUnique({
+    where: { userId: user.id },
+    select: { children: { select: { child: { select: {
+      firstName: true,
+      lastName: true,
+      cases: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true, caseNumber: true, status: true, referringDoctorName: true, createdAt: true,
+          doctors: { where: { status: "ACTIVE", doctor: { status: "ACTIVE", deletedAt: null } }, orderBy: { isPrimary: "desc" }, take: 1,
+            select: { doctor: { select: { firstName: true, lastName: true, doctorProfile: { select: { specialty: true } } } } } },
+          _count: { select: { activities: { where: { outcome: "تماس و راهنمایی انجام شد" } } } },
+          activities: {
+            where: { publicSummary: { not: null } },
+            orderBy: { createdAt: "desc" },
+            take: 20,
+            select: { id: true, publicSummary: true, createdAt: true },
+          },
+        },
+      },
+    } } } } },
+  });
   if (!guardian?.children.length) return <main className="guardian-page"><GuardianOnboardingForm /></main>;
-  const relation = guardian.children[0];
-  const patientCase = relation.child.cases[0];
-  return <main className="guardian-dashboard"><header><span className="panel-logo">PDgrowth</span><div><small>پرونده {patientCase?.caseNumber}</small><h1>سلام {user.firstName}</h1></div></header><section className="case-overview"><div><span>کودک</span><strong>{relation.child.firstName} {relation.child.lastName}</strong></div><div><span>پزشک معرفی‌شده</span><strong>{patientCase?.referringDoctorName}</strong></div><div><span>وضعیت پرونده</span><strong className="pending-status">در انتظار بررسی</strong></div></section>{!user.passwordHash ? <SetPasswordForm /> : null}</main>;
+  const cases = guardian.children.flatMap(({ child }) => child.cases.map((entry) => ({ child, entry })))
+    .sort((a, b) => b.entry.createdAt.getTime() - a.entry.createdAt.getTime());
+  const welcomeCase = cases[0];
+  const welcomeChild = welcomeCase?.child ?? guardian.children[0].child;
+  const welcomeDoctor = welcomeCase?.entry.doctors[0]?.doctor;
+  const doctorLabel = welcomeDoctor ? `${welcomeDoctor.firstName} ${welcomeDoctor.lastName}` : "هنوز تعیین نشده";
+  const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || "سرپرست";
+  const params = await searchParams;
+  const activeTab = tabs.find((tab) => tab.key === params.section) ?? tabs[0];
+  const conversation = cases.find(({ entry }) => entry.id === params.case) ?? cases[0];
+  const stored = await db.guardianPortalContent.findUnique({ where: { id: "guardian" } });
+  const content = parseGuardianContent(stored?.content) ?? defaultGuardianContent;
+  const latestRequest = activeTab.key === "home" && cases.length ? await db.message.findFirst({
+    where: { authorId: user.id, visibility: "CASE_MEMBERS", voidedAt: null, thread: { caseId: { in: cases.map(({ entry }) => entry.id) } } },
+    orderBy: { createdAt: "desc" },
+    select: { body: true, createdAt: true, thread: { select: { caseId: true } } },
+  }) : null;
+
+  return <PortalShell brandSubtitle="پنل والد و سرپرست" navLabel="پنل سرپرست" crumb={`پنل سرپرست / ${activeTab.label}`}
+    user={{ name, roleLabel: "والد و سرپرست" }}
+    nav={tabs.map((tab) => ({ ...tab, active: activeTab.key === tab.key }))}
+    sidecard={{ title: "همراه مسیر درمان", text: "برای پرسش دربارهٔ پرونده، از گفتگوی همان پرونده با تیم درمان و پشتیبانی در ارتباط باشید." }}>
+    {activeTab.key === "home" ? <>
+    <section className="pt-welcome guardian-portal-hero">
+      <div className="pt-welcome-copy">
+        <h1>سلام {welcomeChild.firstName}</h1>
+        <p className="guardian-home-doctor">پزشک معالج: <strong>{doctorLabel}</strong></p>
+        <p>وضعیت پروندهٔ کودک، پیگیری‌های پشتیبانی و گفتگو با تیم درمان را یکجا ببینید.</p>
+        <Link className="button button-primary" href={tabs[3].href}>مشاهده روند حمایت</Link>
+      </div>
+      <SharedPortalBanner />
+    </section>
+
+    <section className="pt-card guardian-portal-card" id="guardian-help">
+      <h2>چطور می‌توانیم کمک کنیم؟</h2>
+      <div className="guardian-portal-actions">
+        <Link href={contactHref}><strong>ثبت سؤال یا درخواست تماس</strong><span>درخواستتان را برای تیم بنویسید.</span></Link>
+        <Link href={tabs[3].href}><strong>پیگیری پرونده</strong><span>وضعیت پرونده و آخرین پیگیری‌های عمومی تیم را ببینید.</span></Link>
+        <Link href={tabs[1].href}><strong>پرسش‌های پرتکرار</strong><span>راهنمای عمومی را بخوانید.</span></Link>
+      </div>
+    </section>
+    <section className="pt-card guardian-portal-card guardian-warning">
+      <h2>احتیاط و علائم هشدار</h2>
+      <p>در صورت مشاهده‌ی موارد زیر، منتظر پاسخ پیام سامانه نمانید:</p>
+      <ul>{content.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
+      <p>{content.warningNote}</p>
+    </section>
+    <section className="pt-card guardian-portal-card">
+      <h2>آخرین درخواست</h2>
+      {latestRequest ? <div className="guardian-last-request">
+        <time dateTime={latestRequest.createdAt.toISOString()}>{dateFormat.format(latestRequest.createdAt)}</time>
+        <p dir="auto">{latestRequest.body}</p>
+      </div> : <div><strong>هنوز درخواستی ثبت نشده</strong><p>برای شروع، ثبت سؤال یا درخواست تماس را بزنید.</p></div>}
+      <Link className="button button-secondary" href={latestRequest ? `${contactHref}&case=${encodeURIComponent(latestRequest.thread.caseId)}` : contactHref}>
+        {latestRequest ? "همه درخواست‌ها" : "ثبت سؤال یا درخواست تماس"}
+      </Link>
+    </section>
+
+    {!await hasPassword(user.id) ? <SetPasswordForm /> : null}
+    </> : null}
+
+    {activeTab.key === "contact" ? <div className="guardian-inbox">
+      <section className="pt-card guardian-portal-card">
+      <h1>درخواست‌ها و پیام</h1>
+      <nav className="guardian-inbox-cases" aria-label="انتخاب پرونده برای گفتگو">
+        {cases.map(({ child, entry }) => <Link key={entry.id} href={`${contactHref}&case=${encodeURIComponent(entry.id)}`}
+          aria-current={entry.id === conversation?.entry.id ? "page" : undefined}>
+          <strong>{child.firstName} {child.lastName}</strong><small><bdi>{entry.caseNumber}</bdi></small>
+        </Link>)}
+      </nav>
+      </section>
+      <section className="pt-card guardian-portal-card guardian-inbox-thread">
+      {conversation ? <>
+        <h2>گفتگوی {conversation.child.firstName} {conversation.child.lastName}</h2>
+        <CaseMessages key={`${conversation.entry.id}-${params.intent ?? ""}`} caseId={conversation.entry.id}
+          initialMessage={params.intent === "doctor" ? "درخواست اصلاح اطلاعات پزشک: " : undefined}
+          readOnly={conversation.entry.status === "CLOSED" || conversation.entry.status === "ARCHIVED"} />
+      </> : <p>برای گفتگو باید پرونده‌ای ثبت شده باشد.</p>}
+      </section>
+    </div> : null}
+
+    {activeTab.key === "cases" ? <div id="guardian-cases" className="guardian-portal-cases">
+      <h2>روند حمایت شما</h2>
+    {cases.map(({ child, entry: patientCase }) => (
+      <article className="pt-card guardian-portal-card" key={patientCase.id}>
+        <h3>{child.firstName} {child.lastName}</h3>
+        <div className="guardian-portal-details">
+          <div><span>شماره پرونده</span><strong><bdi>{patientCase.caseNumber}</bdi></strong></div>
+          <div><span>پزشک معرفی‌شده</span><strong>{patientCase.referringDoctorName || "ثبت نشده"}</strong></div>
+          <div><span>وضعیت پرونده</span><strong>{statusLabels[patientCase.status]}</strong></div>
+        </div>
+        <ol className="guardian-progress">{content.progress.map((step, index) => {
+          const completed = index === 0 ? Boolean(patientCase.referringDoctorName) : index === 1 && patientCase._count.activities > 0;
+          return <li key={index}><span data-complete={completed} aria-label={completed ? "انجام شد" : "در انتظار"}>{completed ? "✓" : new Intl.NumberFormat("fa-IR").format(index + 1)}</span><div><strong>{step.title}</strong><p>{step.text}</p></div></li>;
+        })}</ol>
+        <Link className="button button-secondary" href={`${contactHref}&case=${encodeURIComponent(patientCase.id)}`}>گفتگوی پرونده</Link>
+        <h4>پیگیری‌های پشتیبانی</h4>
+        {patientCase.activities.length ? <ul className="case-message-list">
+          {patientCase.activities.map((activity) => <li key={activity.id}>
+            <time dateTime={activity.createdAt.toISOString()}>{dateFormat.format(activity.createdAt)}</time>
+            <p>{activity.publicSummary}</p>
+          </li>)}
+        </ul> : <p>هنوز خلاصه‌ای برای شما ثبت نشده است.</p>}
+      </article>
+    ))}
+      {!cases.length ? <p>هنوز پرونده‌ای ثبت نشده است.</p> : null}
+    </div> : null}
+    {activeTab.key === "faq" ? <section className="pt-card guardian-portal-card guardian-portal-faq" id="guardian-faq">
+      <h2>پرسش‌های پرتکرار</h2>
+      {content.faq.map((faq, index) => <details key={index}><summary>{faq.title}</summary><p>{faq.text}</p></details>)}
+      <p>{content.faqNote}</p>
+    </section> : null}
+    {activeTab.key === "profile" ? <section className="pt-card guardian-portal-card">
+      <h1>اطلاعات من و پزشک</h1>
+      <div className="guardian-portal-details"><div><span>نام سرپرست</span><strong>{name}</strong></div><div><span>شماره تماس</span><strong><bdi>{user.phone}</bdi></strong></div></div>
+      <h2>پزشک معالج</h2>
+      {cases.map(({ child, entry }) => {
+        const doctor = entry.doctors[0]?.doctor;
+        return <article className="guardian-doctor" key={entry.id}><div><small>{child.firstName} {child.lastName}</small>
+          <h3>{doctor ? `${doctor.firstName} ${doctor.lastName}` : entry.referringDoctorName || "پزشک ثبت نشده است"}</h3>
+          {doctor?.doctorProfile?.specialty ? <p>{doctor.doctorProfile.specialty}</p> : null}
+          {!doctor && entry.referringDoctorName ? <p>پزشک معرفی‌شده؛ در انتظار تخصیص</p> : null}
+        </div><Link className="button button-secondary" href={`${contactHref}&case=${encodeURIComponent(entry.id)}&intent=doctor`}>درخواست اصلاح</Link></article>;
+      })}
+    </section> : null}
+    <footer className="guardian-portal-footer">{content.footer}</footer>
+  </PortalShell>;
 }

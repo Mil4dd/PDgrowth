@@ -46,8 +46,8 @@ export function AuthScreen({ mode }: AuthScreenProps) {
       const endpoint = challengeId ? "/api/auth/otp/verify" : (!isRegister && loginMethod === "password" ? "/api/auth/password" : "/api/auth/otp/request");
       const payload = challengeId ? { challengeId, code: otpCode } : (!isRegister && loginMethod === "password" ? { phone, password } : { phone, mode });
       const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const result = await response.json() as { error?: string; challengeId?: string; redirectTo?: string };
-      if (!response.ok) throw new Error(result.error ?? "انجام درخواست ممکن نشد.");
+      const result = await response.json().catch(() => null) as { error?: string; challengeId?: string; redirectTo?: string } | null;
+      if (!response.ok || !result) throw new Error(result?.error ?? "انجام درخواست ممکن نشد.");
       if (result.challengeId) setChallengeId(result.challengeId);
       if (result.redirectTo) window.location.assign(result.redirectTo);
     } catch (requestError) {

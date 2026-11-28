@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PrivacyNote } from "@/components/portal/portal-shell";
+import { PersianDatePicker } from "@/components/portal/persian-date-picker";
 
 export type QueueType = "new" | "retry" | "waiting" | "urgent" | "active" | "done";
 type HistoryItem = { id: string; outcome: string; statusLabel: string; publicSummary: string | null; internalNote: string | null; createdAt: string; nextFollowUpAt: string | null };
@@ -136,6 +138,7 @@ export function SupportWorkspace({ rows, today, recent, counts, currentSection }
     {activeRow ? <div className="pt-modal" role="dialog" aria-modal="true" aria-labelledby="pt-case-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveRow(null); }}>
       <form className="pt-dialog" key={activeRow.id} onSubmit={save}>
         <div className="pt-dialoghead"><h2 id="pt-case-title">ثبت نتیجه‌ی تماس و اقدام بعدی</h2><button type="button" className="pt-close" aria-label="بستن" onClick={() => setActiveRow(null)}>×</button></div>
+        <Link className="button button-secondary" href={`/panel/conversation/${activeRow.id}`}>گفتگوی پرونده</Link>
         <div className="pt-patient-summary"><div className="pt-patientpic">{activeRow.initial}</div><div><b>{activeRow.childName}</b><small>{activeRow.caseNumber} · سرپرست: {activeRow.guardianName} · پزشک: {activeRow.doctorName}</small></div></div>
         {activeRow.history.length ? <details className="pt-history"><summary>سوابق این پرونده ({faNumber.format(activeRow.history.length)})</summary><ol>{activeRow.history.map((item) => <li key={item.id}><b>{item.outcome} · {item.statusLabel}</b>{item.publicSummary ? <p>{item.publicSummary}</p> : null}{item.internalNote ? <p className="note">یادداشت داخلی: {item.internalNote}</p> : null}<small>{item.createdAt}{item.nextFollowUpAt ? ` · پیگیری بعدی ${item.nextFollowUpAt}` : ""}</small></li>)}</ol></details> : null}
         <div className="pt-formgrid">
@@ -143,7 +146,7 @@ export function SupportWorkspace({ rows, today, recent, counts, currentSection }
           <div className="pt-field"><label htmlFor="pt-status">وضعیت پرونده</label><select id="pt-status" name="status" required defaultValue={savableStatuses.has(activeRow.status) ? activeRow.status : "ACTIVE"}><option value="ACTIVE">فعال</option><option value="WAITING_FOR_GUARDIAN">منتظر پاسخ والد</option><option value="WAITING_FOR_DOCTOR">منتظر پاسخ پزشک</option><option value="FOLLOW_UP">نیازمند پیگیری</option><option value="CLOSED">تکمیل و بسته‌شده</option></select></div>
           <div className="pt-field full"><label htmlFor="pt-public">خلاصه‌ی قابل مشاهده برای والد و پزشک</label><textarea id="pt-public" name="publicSummary" placeholder="فقط خلاصه‌ی مرتبط با روند مراقبت را ثبت کنید…" /></div>
           <div className="pt-field full"><label htmlFor="pt-internal">یادداشت داخلی شرکت (برای والد و پزشک نمایش داده نمی‌شود)</label><textarea id="pt-internal" name="internalNote" placeholder="جزئیات عملیاتی لازم برای پیگیری بعدی…" /></div>
-          <div className="pt-field"><label htmlFor="pt-next">زمان پیگیری بعدی</label><input id="pt-next" type="datetime-local" name="nextFollowUpAt" /></div>
+          <PersianDatePicker label="زمان پیگیری بعدی" name="nextFollowUpAt" kind="follow-up" />
           <div className="pt-field"><label htmlFor="pt-referral">ارجاع به پزشک</label><select id="pt-referral" name="referral" defaultValue="none"><option value="none">نیازی نیست</option><option value="refer" disabled={!activeRow.hasDoctor}>{activeRow.hasDoctor ? activeRow.doctorName : "پزشکی برای پرونده تعیین نشده"}</option></select></div>
         </div>
         {error ? <p className="pt-form-error" role="alert">{error}</p> : null}

@@ -291,6 +291,12 @@ model Consent {
   @@unique([userId, type, version])
 }
 
+model GuardianPortalContent {
+  id        String   @id
+  content   Json
+  updatedAt DateTime @updatedAt
+}
+
 model AuditLog {
   id         String @id @default(cuid())
   actorId    String?

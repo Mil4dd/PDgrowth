@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 
-const logoPath = path.join(process.cwd(), "SRC", "Emerald logo with three-turn gold helix.png");
+const logoPath = path.join(process.cwd(), "src", "Emerald logo with three-turn gold helix.png");
 
 export async function GET() {
   const logo = await readFile(logoPath);

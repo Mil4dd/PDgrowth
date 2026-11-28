@@ -1,5 +1,8 @@
 "use client";
 
+import { PersianDatePicker } from "@/components/portal/persian-date-picker";
+import { ACTION_TYPES, ROLE_LABELS, faDate, formatAction, getEntityLabel } from "@/lib/audit-log-format";
+
 import { useState, useEffect } from "react";
 
 type AuditEntry = {
@@ -10,7 +13,7 @@ type AuditEntry = {
   action: string;
   entityType: string;
   entityId: string | null;
-  metadata: any;
+  metadata: unknown;
   createdAt: string;
 };
 
@@ -21,54 +24,6 @@ type PaginationInfo = {
   totalPages: number;
 };
 
-const ACTION_TYPES: Record<string, string> = {
-  AUTH_SIGNED_IN: "ورود به سامانه",
-  AUTH_SIGNED_OUT: "خروج از سامانه",
-  CASE_CREATED: "پرونده ایجاد شد",
-  CASE_STATUS_CHANGED: "وضعیت پرونده تغییر یافت",
-  CASE_DOCTOR_ASSIGNED: "پزشک به پرونده تعیین شد",
-  CASE_SUPPORT_ASSIGNED: "پشتیبان به پرونده تعیین شد",
-  DOCTOR_CREATED: "پزشک ایجاد شد",
-  USER_CREATED: "کاربر ایجاد شد",
-  USER_STATUS_CHANGED: "وضعیت کاربر تغییر یافت",
-  MESSAGE_CREATED: "پیام ارسال شد",
-  SUPPORT_ASSIGNED: "پشتیبانی تعیین شد",
-};
-
-const ROLE_LABELS: Record<string, string> = {
-  ADMIN: "مدیر",
-  SUPPORT: "پشتیبان",
-  DOCTOR: "پزشک",
-  GUARDIAN: "والد",
-  SYSTEM: "سیستم",
-};
-
-function faDate(value: string | Date) {
-  const date = typeof value === "string" ? new Date(value) : value;
-  const time = new Intl.DateTimeFormat("fa-IR", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).format(date);
-  return time;
-}
-
-function formatAction(action: string): string {
-  return ACTION_TYPES[action] || action;
-}
-
-function getEntityLabel(entityType: string, entityId: string | null): string {
-  if (!entityId) return entityType;
-  if (entityType === "PatientCase") return `پرونده ${entityId.slice(0, 8)}`;
-  if (entityType === "User") return `کاربر ${entityId.slice(0, 8)}`;
-  if (entityType === "CaseDoctor") return `تعیین پزشک`;
-  if (entityType === "CaseSupport") return `تعیین پشتیبان`;
-  return `${entityType} ${entityId.slice(0, 8)}`;
-}
-
 export function AdminAuditLog() {
   const [logs, setLogs] = useState<AuditEntry[]>([]);
   const [pagination, setPagination] = useState<PaginationInfo>({
@@ -78,11 +33,13 @@ export function AdminAuditLog() {
     totalPages: 1,
   });
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Filters
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [dateReset, setDateReset] = useState(0);
   const [actionType, setActionType] = useState("ALL");
   const [userRole, setUserRole] = useState("ALL");
   const [search, setSearch] = useState("");
@@ -105,7 +62,10 @@ export function AdminAuditLog() {
       });
 
       const response = await fetch(`/api/admin/audit-logs?${params}`);
-      if (!response.ok) throw new Error("خرابی در بارگذاری گزارش");
+      if (!response.ok) {
+        const result = await response.json().catch(() => null) as { error?: string } | null;
+        throw new Error(result?.error ?? "خرابی در بارگذاری گزارش");
+      }
 
       const data = await response.json();
       setLogs(data.logs);
@@ -122,9 +82,11 @@ export function AdminAuditLog() {
   }, [startDate, endDate, actionType, userRole, search, pagination.limit]);
 
   const handleExport = async () => {
+    setExporting(true);
+    setError(null);
     try {
       const params = new URLSearchParams({
-        limit: String(10000),
+        format: "csv",
         ...(startDate && { startDate }),
         ...(endDate && { endDate }),
         ...(actionType !== "ALL" && { actionType }),
@@ -133,37 +95,25 @@ export function AdminAuditLog() {
       });
 
       const response = await fetch(`/api/admin/audit-logs?${params}`);
-      if (!response.ok) throw new Error("خرابی در صادرات داده‌ها");
+      if (!response.ok) {
+        const result = await response.json().catch(() => null) as { error?: string } | null;
+        throw new Error(result?.error ?? "دریافت خروجی CSV انجام نشد.");
+      }
 
-      const data = await response.json();
-
-      // Create CSV
-      const headers = ["تاریخ و زمان", "کاربر", "نقش", "عملیات", "منبع", "جزئیات"];
-      const rows = data.logs.map((log: AuditEntry) => [
-        faDate(log.createdAt),
-        log.actorName,
-        ROLE_LABELS[log.actorRole] || log.actorRole,
-        formatAction(log.action),
-        getEntityLabel(log.entityType, log.entityId),
-        JSON.stringify(log.metadata || {}),
-      ]);
-
-      let csv = headers.join("\t") + "\n";
-      rows.forEach((row: string[]) => {
-        csv += row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join("\t") + "\n";
-      });
-
-      const blob = new Blob([csv], { type: "text/tab-separated-values;charset=utf-8;" });
+      const blob = await response.blob();
       const link = document.createElement("a");
       const url = URL.createObjectURL(blob);
-      link.setAttribute("href", url);
-      link.setAttribute("download", `audit-logs-${new Date().toISOString().split("T")[0]}.tsv`);
-      link.style.visibility = "hidden";
+      link.href = url;
+      link.download = "audit-logs.csv";
+      link.hidden = true;
       document.body.appendChild(link);
       link.click();
-      document.body.removeChild(link);
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "خرابی در صادرات");
+      setError(err instanceof Error ? err.message : "دریافت خروجی CSV انجام نشد.");
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -174,8 +124,8 @@ export function AdminAuditLog() {
           <h2>گزارش فعالیت‌ها</h2>
           <span className="pt-sub">تمام عملیات و فعالیت‌های سامانه در این بخش ثبت می‌شود</span>
         </div>
-        <button className="pt-btn" onClick={handleExport} disabled={loading}>
-          {loading ? "در حال بارگذاری..." : "صادرات"}
+        <button type="button" className="pt-btn" onClick={handleExport} disabled={exporting}>
+          {exporting ? "در حال آماده‌سازی…" : "خروجی CSV"}
         </button>
       </div>
 
@@ -188,7 +138,7 @@ export function AdminAuditLog() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <div className="pt-filters">
+        <div className="pt-filters pt-audit-filters">
           <select
             className="pt-filter"
             value={actionType}
@@ -199,7 +149,7 @@ export function AdminAuditLog() {
               borderRadius: "24px",
               color: actionType !== "ALL" ? "#288374" : "#64807e",
               background: actionType !== "ALL" ? "#e6f6eb" : "#fff",
-              fontSize: "9px",
+              fontSize: ".8125rem",
               cursor: "pointer",
               fontWeight: actionType !== "ALL" ? 700 : 400,
             }}
@@ -224,7 +174,7 @@ export function AdminAuditLog() {
               borderRadius: "24px",
               color: userRole !== "ALL" ? "#288374" : "#64807e",
               background: userRole !== "ALL" ? "#e6f6eb" : "#fff",
-              fontSize: "9px",
+              fontSize: ".8125rem",
               cursor: "pointer",
               fontWeight: userRole !== "ALL" ? 700 : 400,
             }}
@@ -236,37 +186,8 @@ export function AdminAuditLog() {
             <option value="GUARDIAN">والد</option>
           </select>
 
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            style={{
-              padding: "5px 10px",
-              border: "1px solid var(--pt-line)",
-              borderRadius: "24px",
-              color: startDate ? "#288374" : "#64807e",
-              background: startDate ? "#e6f6eb" : "#fff",
-              fontSize: "9px",
-              cursor: "pointer",
-            }}
-            title="از تاریخ"
-          />
-
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            style={{
-              padding: "5px 10px",
-              border: "1px solid var(--pt-line)",
-              borderRadius: "24px",
-              color: endDate ? "#288374" : "#64807e",
-              background: endDate ? "#e6f6eb" : "#fff",
-              fontSize: "9px",
-              cursor: "pointer",
-            }}
-            title="تا تاریخ"
-          />
+          <PersianDatePicker key={`start-${dateReset}`} label="از تاریخ" onChange={setStartDate} />
+          <PersianDatePicker key={`end-${dateReset}`} label="تا تاریخ" onChange={setEndDate} />
 
           {(search || startDate || endDate || actionType !== "ALL" || userRole !== "ALL") && (
             <button
@@ -275,6 +196,7 @@ export function AdminAuditLog() {
                 setSearch("");
                 setStartDate("");
                 setEndDate("");
+                setDateReset((current) => current + 1);
                 setActionType("ALL");
                 setUserRole("ALL");
               }}

@@ -1,0 +1,143 @@
+- generic [ref=f1e1]:
+  - main [ref=f1e32]:
+    - generic [ref=f1e33]:
+      - generic [ref=f1e34]: Admin / صفحه مدیریت
+      - generic [ref=f1e35]:
+        - generic [aria-hidden] [ref=f1e36]: م
+        - generic [ref=f1e37]: مدیر سامانه
+        - button "خروج" [ref=f1e40] [cursor=pointer]
+    - navigation "صفحه مدیریت" [ref=f1e209]:
+      - button "صف بررسی" [ref=f1e210] [cursor=pointer]
+      - button "پرونده‌های فعال" [ref=f1e211] [cursor=pointer]
+      - button "مدیریت پرونده‌ها" [ref=f1e212] [cursor=pointer]
+      - button "پزشکان" [ref=f1e213] [cursor=pointer]
+      - button "تیم پشتیبانی" [ref=f1e214] [cursor=pointer]
+      - button "مدیریت کاربران" [ref=f1e215] [cursor=pointer]
+      - button "گزارش فعالیت" [ref=f1e216] [cursor=pointer]
+    - generic [ref=f1e71]:
+      - generic [ref=f1e72]:
+        - generic [ref=f1e73]:
+          - heading "گزارش فعالیت‌ها" [level=2] [ref=f1e74]
+          - text: تمام عملیات و فعالیت‌های سامانه در این بخش ثبت می‌شود
+        - button "صادرات" [ref=f1e75] [cursor=pointer]
+      - generic [ref=f1e76]:
+        - textbox "جستجو بر اساس نام کاربر یا کد پرونده..." [ref=f1e77]
+        - generic [ref=f1e78]:
+          - combobox [ref=f1e79] [cursor=pointer]:
+            - option "همه عملیات" [selected]
+            - option "ورود به سامانه"
+            - option "خروج از سامانه"
+            - option "پرونده ایجاد شد"
+            - option "پزشک به پرونده تعیین شد"
+            - option "وضعیت پرونده تغییر یافت"
+            - option "پشتیبان به پرونده تعیین شد"
+            - option "پزشک ایجاد شد"
+            - option "پیام ارسال شد"
+            - option "پشتیبانی تعیین شد"
+            - option "کاربر ایجاد شد"
+            - option "وضعیت کاربر تغییر یافت"
+          - combobox [ref=f1e80] [cursor=pointer]:
+            - option "همه نقش‌ها" [selected]
+            - option "مدیر"
+            - option "پشتیبان"
+            - option "پزشک"
+            - option "والد"
+          - button "از تاریخ ۱ آذر ۱۴۰۵" [ref=f1e195] [cursor=pointer]:
+            - generic [ref=f1e86]: از تاریخ
+            - generic [ref=f1e87]: ۱ آذر ۱۴۰۵
+          - generic [ref=f1e88]:
+            - button "تا تاریخ" [expanded] [ref=f1e217] [cursor=pointer]
+            - dialog "تا تاریخ" [ref=f1e219]:
+              - generic [ref=f1e220]:
+                - button "ماه قبل" [ref=f1e221] [cursor=pointer]: ›
+                - button "آذر ۱۴۰۵، انتخاب ماه و سال" [ref=f1e222] [cursor=pointer]: آذر ۱۴۰۵
+                - button "ماه بعد" [ref=f1e224] [cursor=pointer]: ‹
+              - generic [aria-hidden] [ref=f1e225]:
+                - generic [ref=f1e226]: ش
+                - generic [ref=f1e227]: ی
+                - generic [ref=f1e228]: د
+                - generic [ref=f1e229]: س
+                - generic [ref=f1e230]: چ
+                - generic [ref=f1e231]: پ
+                - generic [ref=f1e232]: ج
+              - generic "روزهای ماه" [ref=f1e233]:
+                - button "۱ آذر ۱۴۰۵" [ref=f1e235] [cursor=pointer]: ۱
+                - button "۲ آذر ۱۴۰۵" [ref=f1e236] [cursor=pointer]: ۲
+                - button "۳ آذر ۱۴۰۵" [ref=f1e237] [cursor=pointer]: ۳
+                - button "۴ آذر ۱۴۰۵" [ref=f1e238] [cursor=pointer]: ۴
+                - button "۵ آذر ۱۴۰۵" [ref=f1e239] [cursor=pointer]: ۵
+                - button "۶ آذر ۱۴۰۵" [ref=f1e240] [cursor=pointer]: ۶
+                - button "۷ آذر ۱۴۰۵" [active] [ref=f1e241] [cursor=pointer]: ۷
+                - button "۸ آذر ۱۴۰۵" [ref=f1e242] [cursor=pointer]: ۸
+                - button "۹ آذر ۱۴۰۵" [ref=f1e243] [cursor=pointer]: ۹
+                - button "۱۰ آذر ۱۴۰۵" [ref=f1e244] [cursor=pointer]: ۱۰
+                - button "۱۱ آذر ۱۴۰۵" [ref=f1e245] [cursor=pointer]: ۱۱
+                - button "۱۲ آذر ۱۴۰۵" [ref=f1e246] [cursor=pointer]: ۱۲
+                - button "۱۳ آذر ۱۴۰۵" [ref=f1e247] [cursor=pointer]: ۱۳
+                - button "۱۴ آذر ۱۴۰۵" [ref=f1e248] [cursor=pointer]: ۱۴
+                - button "۱۵ آذر ۱۴۰۵" [ref=f1e249] [cursor=pointer]: ۱۵
+                - button "۱۶ آذر ۱۴۰۵" [ref=f1e250] [cursor=pointer]: ۱۶
+                - button "۱۷ آذر ۱۴۰۵" [ref=f1e251] [cursor=pointer]: ۱۷
+                - button "۱۸ آذر ۱۴۰۵" [ref=f1e252] [cursor=pointer]: ۱۸
+                - button "۱۹ آذر ۱۴۰۵" [ref=f1e253] [cursor=pointer]: ۱۹
+                - button "۲۰ آذر ۱۴۰۵" [ref=f1e254] [cursor=pointer]: ۲۰
+                - button "۲۱ آذر ۱۴۰۵" [ref=f1e255] [cursor=pointer]: ۲۱
+                - button "۲۲ آذر ۱۴۰۵" [ref=f1e256] [cursor=pointer]: ۲۲
+                - button "۲۳ آذر ۱۴۰۵" [ref=f1e257] [cursor=pointer]: ۲۳
+                - button "۲۴ آذر ۱۴۰۵" [ref=f1e258] [cursor=pointer]: ۲۴
+                - button "۲۵ آذر ۱۴۰۵" [ref=f1e259] [cursor=pointer]: ۲۵
+                - button "۲۶ آذر ۱۴۰۵" [ref=f1e260] [cursor=pointer]: ۲۶
+                - button "۲۷ آذر ۱۴۰۵" [ref=f1e261] [cursor=pointer]: ۲۷
+                - button "۲۸ آذر ۱۴۰۵" [ref=f1e262] [cursor=pointer]: ۲۸
+                - button "۲۹ آذر ۱۴۰۵" [ref=f1e263] [cursor=pointer]: ۲۹
+                - button "۳۰ آذر ۱۴۰۵" [ref=f1e264] [cursor=pointer]: ۳۰
+              - button "امروز" [ref=f1e270] [cursor=pointer]
+          - button "پاک کردن فیلترها" [ref=f1e196] [cursor=pointer]
+      - table [ref=f1e96]:
+        - rowgroup [ref=f1e97]:
+          - row [ref=f1e98]:
+            - columnheader "تاریخ و زمان" [ref=f1e99]
+            - columnheader "کاربر" [ref=f1e100]
+            - columnheader "نقش" [ref=f1e101]
+            - columnheader "عملیات" [ref=f1e102]
+            - columnheader "منبع" [ref=f1e103]
+            - columnheader "جزئیات" [ref=f1e104]
+        - rowgroup [ref=f1e105]:
+          - row [ref=f1e197]:
+            - cell "۱۴۰۵/۰۹/۰۷, ۲۲:۴۷:۵۶" [ref=f1e198]
+            - cell "م مدیر سامانه" [ref=f1e199]:
+              - generic [ref=f1e200]:
+                - generic [ref=f1e201]: م
+                - generic [ref=f1e202]: مدیر سامانه
+            - cell "مدیر" [ref=f1e204]
+            - cell "خروج از سامانه" [ref=f1e206]
+            - cell "کاربر cmx0ng5l" [ref=f1e207]
+            - cell "—" [ref=f1e208]
+          - row [ref=f1e106]:
+            - cell "۱۴۰۵/۰۹/۰۷, ۲۱:۳۵:۲۴" [ref=f1e107]
+            - cell "و والد آزمایشی" [ref=f1e108]:
+              - generic [ref=f1e109]:
+                - generic [ref=f1e110]: و
+                - generic [ref=f1e111]: والد آزمایشی
+            - cell "والد" [ref=f1e113]
+            - cell "خروج از سامانه" [ref=f1e115]
+            - cell "کاربر cmx0nqt0" [ref=f1e116]
+            - cell "—" [ref=f1e117]
+          - row [ref=f1e118]:
+            - cell "۱۴۰۵/۰۹/۰۷, ۲۱:۳۵:۲۴" [ref=f1e119]
+            - cell "و والد آزمایشی" [ref=f1e120]:
+              - generic [ref=f1e121]:
+                - generic [ref=f1e122]: و
+                - generic [ref=f1e123]: والد آزمایشی
+            - cell "والد" [ref=f1e125]
+            - cell "AUTH_OTP_VERIFIED" [ref=f1e127]
+            - cell "کاربر cmx0nqt0" [ref=f1e128]
+            - cell "—" [ref=f1e129]
+      - generic [ref=f1e130]:
+        - generic [ref=f1e131]: نمایش 3 از 3 مورد
+        - generic [ref=f1e132]:
+          - button "صفحه قبل" [disabled] [ref=f1e133] [cursor=pointer]
+          - generic [ref=f1e134]: صفحه 1 از 1
+          - button "صفحه بعد" [disabled] [ref=f1e135] [cursor=pointer]
+  - button "Open Next.js Dev Tools" [ref=f1e66] [cursor=pointer]
+  - alert [ref=f1e70]
