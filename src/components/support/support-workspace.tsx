@@ -1,40 +1,139 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PrivacyNote } from "@/components/portal/portal-shell";
 
-type Activity = { id: string; outcome: string; statusLabel: string; publicSummary: string | null; internalNote: string | null; createdAt: string; nextFollowUpAt: string | null };
-type SupportCase = { id: string; caseNumber: string; childName: string; guardianName: string; guardianPhone: string; doctorName: string; status: string; statusLabel: string; isPrimary: boolean; activities: Activity[] };
+export type QueueType = "new" | "retry" | "waiting" | "urgent" | "active" | "done";
+type HistoryItem = { id: string; outcome: string; statusLabel: string; publicSummary: string | null; internalNote: string | null; createdAt: string; nextFollowUpAt: string | null };
+export type QueueRow = { id: string; caseNumber: string; childName: string; initial: string; phone: string; guardianName: string; doctorName: string; hasDoctor: boolean; type: QueueType; nextAction: string; priority: string; timeLabel: string; status: string; history: HistoryItem[] };
+export type TodayAction = { id: string; title: string; detail: string; sort: number };
+export type RecentActivity = { id: string; title: string; outcome: string; statusLabel: string; caseNumber: string; createdAt: string };
+type Counts = { new: number; retry: number; waiting: number; urgent: number; done: number };
+type Filter = "all" | Exclude<QueueType, "active">;
 
-export function SupportWorkspace({ supportName, cases }: { supportName: string; cases: SupportCase[] }) {
+const faNumber = new Intl.NumberFormat("fa-IR");
+const filters: { key: Filter; label: string }[] = [
+  { key: "all", label: "همه‌ی موارد" }, { key: "new", label: "ارجاع جدید" }, { key: "retry", label: "تماس مجدد" },
+  { key: "waiting", label: "منتظر والد" }, { key: "urgent", label: "ارجاع به پزشک" }, { key: "done", label: "تکمیل‌شده" },
+];
+const savableStatuses = new Set(["ACTIVE", "WAITING_FOR_GUARDIAN", "WAITING_FOR_DOCTOR", "FOLLOW_UP", "CLOSED"]);
+const metrics: { key: keyof Counts; label: string; icon: string }[] = [
+  { key: "new", label: "ارجاع تازه", icon: "♧" }, { key: "retry", label: "تماس در انتظار / مجدد", icon: "☎" },
+  { key: "waiting", label: "منتظر پاسخ والد", icon: "◷" }, { key: "urgent", label: "ارجاع به پزشک", icon: "!" }, { key: "done", label: "تکمیل‌شده امروز", icon: "✓" },
+];
+
+export function SupportWorkspace({ rows, today, recent, counts }: { rows: QueueRow[]; today: TodayAction[]; recent: RecentActivity[]; counts: Counts }) {
+  const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
-  const [activeCase, setActiveCase] = useState<SupportCase | null>(null);
+  const [activeRow, setActiveRow] = useState<QueueRow | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState("");
   const router = useRouter();
-  const filtered = useMemo(() => cases.filter((item) => `${item.childName} ${item.caseNumber} ${item.doctorName}`.includes(query.trim())), [cases, query]);
-  const followUpCount = cases.filter((item) => item.status === "FOLLOW_UP" || item.status === "WAITING_FOR_GUARDIAN" || item.status === "WAITING_FOR_DOCTOR").length;
 
-  async function saveActivity(event: React.FormEvent<HTMLFormElement>) {
+  const visible = useMemo(() => {
+    const text = query.trim();
+    return rows.filter((row) => (filter === "all" || row.type === filter) && (!text || `${row.childName} ${row.caseNumber} ${row.doctorName} ${row.guardianName}`.includes(text)));
+  }, [rows, filter, query]);
+
+  useEffect(() => {
+    if (!activeRow) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setActiveRow(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [activeRow]);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(""), 3000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!activeCase) return;
-    const payload = Object.fromEntries(new FormData(event.currentTarget));
+    if (!activeRow) return;
+    const data = Object.fromEntries(new FormData(event.currentTarget));
     setSaving(true); setError("");
-    const response = await fetch(`/api/support/cases/${activeCase.id}/activities`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, referToDoctor: payload.referToDoctor === "on" }) });
-    const result = await response.json() as { error?: string };
+    const response = await fetch(`/api/support/cases/${activeRow.id}/activities`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, referToDoctor: data.referral === "refer" }) });
+    const result = await response.json().catch(() => ({})) as { error?: string };
     setSaving(false);
     if (!response.ok) return setError(result.error ?? "ثبت پیگیری انجام نشد.");
-    setActiveCase(null);
+    setActiveRow(null);
+    setToast("نتیجه و اقدام بعدی ثبت شد.");
     router.refresh();
   }
 
-  return <main className="support-page">
-    <aside className="support-rail"><span className="support-brand">PDgrowth</span><nav><a className="active" href="#queue">صف پرونده‌ها <b>{cases.length}</b></a><a href="#followups">پیگیری‌ها <b>{followUpCount}</b></a><a href="#history">گزارش فعالیت</a></nav><div className="support-user"><span>{supportName.slice(0, 1)}</span><div><strong>{supportName}</strong><small>کارشناس پشتیبانی</small></div></div></aside>
-    <section className="support-main"><header className="support-heading"><div><span>میز کار پشتیبانی</span><h1>سلام {supportName.split(" ")[0]}</h1><p>پرونده‌های تخصیص‌یافته و اقدام بعدی هر خانواده را اینجا پیگیری کنید.</p></div><div className="support-today"><strong>{followUpCount}</strong><span>پیگیری در انتظار</span></div></header>
-      <section className="support-queue" id="queue"><div className="queue-toolbar"><div><h2>پرونده‌های من</h2><span>{filtered.length} پرونده</span></div><input type="search" placeholder="جست‌وجوی نام، پرونده یا پزشک" value={query} onChange={(event) => setQuery(event.target.value)} /></div>
-        <div className="support-case-list">{filtered.length ? filtered.map((item) => <article className="support-case-card" key={item.id}><header><div className="case-avatar">{item.childName.slice(0, 1)}</div><div><span>{item.caseNumber}{item.isPrimary ? " · مسئول اصلی" : ""}</span><h3>{item.childName}</h3></div><strong data-status={item.status}>{item.statusLabel}</strong></header><div className="case-details"><p><span>سرپرست</span>{item.guardianName}<small dir="ltr">{item.guardianPhone}</small></p><p><span>پزشک</span>{item.doctorName}</p><p><span>آخرین اقدام</span>{item.activities[0]?.outcome ?? "هنوز اقدامی ثبت نشده"}<small>{item.activities[0]?.createdAt}</small></p></div><footer><button type="button" onClick={() => { setError(""); setActiveCase(item); }}>ثبت پیگیری</button><span>{item.activities.length} اقدام ثبت‌شده</span></footer>{item.activities.length ? <details className="activity-history"><summary>مشاهده تاریخچه</summary>{item.activities.map((activity) => <div key={activity.id}><i /><p><strong>{activity.outcome}</strong><span>{activity.publicSummary ?? activity.internalNote}</span><small>{activity.createdAt}{activity.nextFollowUpAt ? ` · پیگیری بعدی ${activity.nextFollowUpAt}` : ""}</small></p></div>)}</details> : null}</article>) : <div className="support-empty"><strong>پرونده‌ای برای نمایش نیست</strong><p>پرونده‌های تخصیص‌یافته توسط ادمین اینجا ظاهر می‌شوند.</p></div>}</div>
-      </section>
+  return <>
+    <section className="pt-metrics" aria-label="خلاصه صف">
+      {metrics.map((metric) => <button type="button" className="pt-metric" key={metric.key} onClick={() => setFilter(metric.key)} aria-label={`${metric.label}: ${faNumber.format(counts[metric.key])}`}><div className="pt-metric-ico" aria-hidden="true">{metric.icon}</div><div><small>{metric.label}</small><b>{faNumber.format(counts[metric.key])}</b></div></button>)}
     </section>
-    {activeCase ? <div className="support-modal" role="dialog" aria-modal="true" aria-labelledby="activity-title"><form onSubmit={saveActivity}><header><div><span>{activeCase.caseNumber}</span><h2 id="activity-title">ثبت پیگیری {activeCase.childName}</h2></div><button type="button" aria-label="بستن" onClick={() => setActiveCase(null)}>×</button></header><div className="activity-form-grid"><label>نتیجه تماس<select name="outcome" required defaultValue=""><option value="" disabled>انتخاب کنید</option><option>تماس و راهنمایی انجام شد</option><option>پاسخگو نبود</option><option>درخواست تماس با پزشک</option><option>نیازمند بررسی بیشتر</option><option>پیگیری تکمیل شد</option></select></label><label>وضعیت پرونده<select name="status" required defaultValue={activeCase.status}><option value="ACTIVE">فعال</option><option value="WAITING_FOR_GUARDIAN">منتظر پاسخ والد</option><option value="WAITING_FOR_DOCTOR">منتظر پاسخ پزشک</option><option value="FOLLOW_UP">نیازمند پیگیری</option><option value="CLOSED">تکمیل و بسته‌شده</option></select></label><label className="wide">خلاصه قابل مشاهده برای والد و پزشک<textarea name="publicSummary" placeholder="اطلاعاتی که اعضای پرونده می‌توانند ببینند…" /></label><label className="wide internal-note">یادداشت داخلی پشتیبانی<textarea name="internalNote" placeholder="این متن برای والد و پزشک نمایش داده نمی‌شود…" /><small>فقط پشتیبان‌های مجاز و ادمین به این یادداشت دسترسی دارند.</small></label><label>زمان پیگیری بعدی<input type="datetime-local" name="nextFollowUpAt" /></label><label className="doctor-referral"><input type="checkbox" name="referToDoctor" /><span>برای پزشک علامت‌گذاری شود</span></label></div>{error ? <p className="activity-error" role="alert">{error}</p> : null}<footer><button type="button" onClick={() => setActiveCase(null)}>انصراف</button><button type="submit" disabled={saving}>{saving ? "در حال ذخیره…" : "ذخیره اقدام"}</button></footer></form></div> : null}
-  </main>;
+
+    <div className="pt-columns">
+      <div>
+        <section className="pt-card" id="queue">
+          <div className="pt-cardhead"><div><h2>صف پیگیری پرونده‌ها</h2><span className="pt-sub">بر اساس اولویت اقدام</span></div><button type="button" className="pt-btn primary" onClick={() => { setFilter("all"); setQuery(""); }}>نمایش همه‌ی صف</button></div>
+          <div className="pt-toolbar">
+            <input className="pt-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو با نام، شماره پرونده یا پزشک…" aria-label="جست‌وجو در صف" />
+            <div className="pt-filters" role="group" aria-label="فیلتر صف">{filters.map((item) => <button type="button" key={item.key} className={`pt-filter${filter === item.key ? " active" : ""}`} aria-pressed={filter === item.key} onClick={() => setFilter(item.key)}>{item.label}</button>)}</div>
+          </div>
+          <div className="pt-tablewrap">
+            <table className="pt-table">
+              <thead><tr><th>بیمار / پرونده</th><th>پزشک</th><th>اقدام بعدی</th><th>آخرین زمان</th><th>اولویت</th><th><span className="sr-only">عملیات</span></th></tr></thead>
+              <tbody>{visible.map((row) => <tr key={row.id}>
+                <td><div className="pt-patient"><div className="pt-patientpic">{row.initial}</div><div><b>{row.childName}</b><small>{row.caseNumber} · <bdi dir="ltr">{row.phone}</bdi></small></div></div></td>
+                <td>{row.doctorName}</td><td>{row.nextAction}</td><td>{row.timeLabel}</td>
+                <td><span className={`pt-badge ${row.type === "active" ? "done" : row.type}`}>{row.priority}</span></td>
+                <td><button type="button" className="pt-btn" onClick={() => { setError(""); setActiveRow(row); }}>رسیدگی</button></td>
+              </tr>)}</tbody>
+            </table>
+            {!visible.length ? <p className="pt-empty">{rows.length ? "موردی با این فیلتر پیدا نشد." : "هنوز پرونده‌ای به شما تخصیص داده نشده است. پرونده‌های تخصیص‌یافته توسط ادمین اینجا ظاهر می‌شوند."}</p> : null}
+          </div>
+          <div className="pt-foot"><span>نمایش {faNumber.format(visible.length)} مورد از {faNumber.format(rows.length)} پرونده</span></div>
+        </section>
+
+        <section className="pt-card" id="questions">
+          <div className="pt-cardhead"><div><h2>سؤال‌های منتظر پاسخ یا ارجاع</h2><span className="pt-sub">پاسخ بالینی باید طبق مسیر مصوب به پزشک ارجاع شود</span></div><span className="pt-badge question">به‌زودی</span></div>
+          <p className="pt-empty">پس از فعال‌شدن گفت‌وگوی پرونده، سؤال‌های بیماران برای پاسخ یا ارجاع به پزشک در این بخش نمایش داده می‌شوند.</p>
+        </section>
+
+        <section className="pt-card" id="activity">
+          <div className="pt-cardhead"><div><h2>گزارش فعالیت من</h2><span className="pt-sub">آخرین اقدام‌هایی که ثبت کرده‌اید</span></div></div>
+          {recent.length ? <div className="pt-schedule">{recent.map((activity) => <div className="pt-slot" key={activity.id}><div><b>{activity.title}</b><br /><small>{activity.outcome} · {activity.caseNumber}</small></div><small>{activity.statusLabel}<br />{activity.createdAt}</small></div>)}</div> : <p className="pt-empty">هنوز اقدامی ثبت نکرده‌اید.</p>}
+        </section>
+      </div>
+
+      <div>
+        <section className="pt-card" id="followups">
+          <div className="pt-cardhead"><h2>اقدام‌های امروز</h2><span className="pt-sub">به ترتیب زمان</span></div>
+          {today.length ? <div className="pt-schedule">{today.map((action) => <div className="pt-slot" key={action.id}><b>{action.title}</b><small>{action.detail}</small></div>)}</div> : <p className="pt-empty">برای امروز اقدام برنامه‌ریزی‌شده‌ای نیست.</p>}
+        </section>
+        <section className="pt-card">
+          <div className="pt-cardhead"><h2>چرخه‌ی همراهی</h2></div>
+          <div className="pt-sub">هر تماس باید با ثبت نتیجه و اقدام بعدی پایان یابد.</div>
+          <div className="pt-steps" aria-hidden="true"><span className="on" /><span className="on" /><span className="half" /><span /></div>
+          <div className="pt-sub">ثبت ارجاع ← تماس و راهنمایی ← پیگیری درخواست ← خلاصه برای پزشک</div>
+        </section>
+        <PrivacyNote title="دسترسی و محرمانگی">اطلاعات هویتی و تماس فقط برای تیم مجاز پشتیبانی نمایش داده می‌شود. همه‌ی تماس‌ها و تغییر وضعیت پرونده در سابقه‌ی فعالیت ثبت می‌شوند.</PrivacyNote>
+      </div>
+    </div>
+
+    {activeRow ? <div className="pt-modal" role="dialog" aria-modal="true" aria-labelledby="pt-case-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveRow(null); }}>
+      <form className="pt-dialog" key={activeRow.id} onSubmit={save}>
+        <div className="pt-dialoghead"><h2 id="pt-case-title">ثبت نتیجه‌ی تماس و اقدام بعدی</h2><button type="button" className="pt-close" aria-label="بستن" onClick={() => setActiveRow(null)}>×</button></div>
+        <div className="pt-patient-summary"><div className="pt-patientpic">{activeRow.initial}</div><div><b>{activeRow.childName}</b><small>{activeRow.caseNumber} · سرپرست: {activeRow.guardianName} · پزشک: {activeRow.doctorName}</small></div></div>
+        {activeRow.history.length ? <details className="pt-history"><summary>سوابق این پرونده ({faNumber.format(activeRow.history.length)})</summary><ol>{activeRow.history.map((item) => <li key={item.id}><b>{item.outcome} · {item.statusLabel}</b>{item.publicSummary ? <p>{item.publicSummary}</p> : null}{item.internalNote ? <p className="note">یادداشت داخلی: {item.internalNote}</p> : null}<small>{item.createdAt}{item.nextFollowUpAt ? ` · پیگیری بعدی ${item.nextFollowUpAt}` : ""}</small></li>)}</ol></details> : null}
+        <div className="pt-formgrid">
+          <div className="pt-field"><label htmlFor="pt-outcome">نتیجه تماس</label><select id="pt-outcome" name="outcome" required defaultValue=""><option value="" disabled>انتخاب کنید</option><option>تماس و راهنمایی انجام شد</option><option>پاسخگو نبود</option><option>درخواست تماس با پزشک</option><option>نیازمند بررسی بیشتر</option><option>پیگیری تکمیل شد</option></select></div>
+          <div className="pt-field"><label htmlFor="pt-status">وضعیت پرونده</label><select id="pt-status" name="status" required defaultValue={savableStatuses.has(activeRow.status) ? activeRow.status : "ACTIVE"}><option value="ACTIVE">فعال</option><option value="WAITING_FOR_GUARDIAN">منتظر پاسخ والد</option><option value="WAITING_FOR_DOCTOR">منتظر پاسخ پزشک</option><option value="FOLLOW_UP">نیازمند پیگیری</option><option value="CLOSED">تکمیل و بسته‌شده</option></select></div>
+          <div className="pt-field full"><label htmlFor="pt-public">خلاصه‌ی قابل مشاهده برای والد و پزشک</label><textarea id="pt-public" name="publicSummary" placeholder="فقط خلاصه‌ی مرتبط با روند مراقبت را ثبت کنید…" /></div>
+          <div className="pt-field full"><label htmlFor="pt-internal">یادداشت داخلی شرکت (برای والد و پزشک نمایش داده نمی‌شود)</label><textarea id="pt-internal" name="internalNote" placeholder="جزئیات عملیاتی لازم برای پیگیری بعدی…" /></div>
+          <div className="pt-field"><label htmlFor="pt-next">زمان پیگیری بعدی</label><input id="pt-next" type="datetime-local" name="nextFollowUpAt" /></div>
+          <div className="pt-field"><label htmlFor="pt-referral">ارجاع به پزشک</label><select id="pt-referral" name="referral" defaultValue="none"><option value="none">نیازی نیست</option><option value="refer" disabled={!activeRow.hasDoctor}>{activeRow.hasDoctor ? activeRow.doctorName : "پزشکی برای پرونده تعیین نشده"}</option></select></div>
+        </div>
+        {error ? <p className="pt-form-error" role="alert">{error}</p> : null}
+        <div className="pt-dialog-actions"><button className="pt-save" type="submit" disabled={saving}>{saving ? "در حال ذخیره…" : "ذخیره‌ی نتیجه و اقدام"}</button><button className="pt-cancel" type="button" onClick={() => setActiveRow(null)}>انصراف</button></div>
+      </form>
+    </div> : null}
+    {toast ? <div className="pt-toast" role="status">{toast}</div> : null}
+  </>;
 }
