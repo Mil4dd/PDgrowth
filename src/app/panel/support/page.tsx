@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { PortalHero, PortalShell } from "@/components/portal/portal-shell";
-import { SupportWorkspace, type QueueRow, type QueueType, type RecentActivity, type TodayAction } from "@/components/support/support-workspace";
+import { SupportPanelClient } from "@/components/support/support-panel-client";
+import type { QueueRow, QueueType, RecentActivity, TodayAction } from "@/components/support/support-workspace";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 
@@ -99,21 +99,10 @@ export default async function SupportPanelPage() {
   const counts = { new: 0, retry: 0, waiting: 0, urgent: 0 };
   for (const row of queueRows) if (row.type in counts) counts[row.type as keyof typeof counts] += 1;
 
-  return <PortalShell
-    brandSubtitle="مرکز پشتیبانی بیمار" navLabel="میز کار تیم پشتیبانی" crumb="Patient Support / میز کار شرکت"
+  return <SupportPanelClient
+    firstName={support.firstName}
     user={{ name: `${support.firstName} ${support.lastName}`, roleLabel: "کارشناس Patient Support" }}
-    nav={[
-      { href: "#top", label: "نمای کلی صف", icon: "⌂", active: true },
-      { href: "#queue", label: "ارجاع‌های جدید", icon: "♧", badge: faNumber.format(counts.new) },
-      { href: "#questions", label: "سؤال‌های بیماران", icon: "؟", soon: true },
-      { href: "#followups", label: "پیگیری تماس‌ها", icon: "◷", badge: faNumber.format(today.length) },
-      { href: "#activity", label: "گزارش فعالیت", icon: "▤" },
-    ]}
-    sidecard={{ title: "همراهی انسانی، پیگیری منظم", text: "هر پرونده یک خانواده است که منتظر شنیده‌شدن است.", note: "راهنمای تماس و ثبت اقدام" }}
-  >
-    <PortalHero eyebrow="میز کار تیم پشتیبانی" title={<>سلام {support.firstName}، همراهی امروز از اینجا شروع می‌شود 🌱</>} text="ارجاع‌های تازه، تماس‌های در انتظار و پیگیری‌ها را اولویت‌بندی کنید؛ هر پیگیری به خانواده کمک می‌کند مسیر را با اطمینان بیشتری ادامه دهد.">
-      <div className="pt-call-line"><span className="pt-live" /> وضعیت صف به‌روز است <span>·</span><span>یک روز کاری منظم و همراهانه</span></div>
-    </PortalHero>
-    <SupportWorkspace rows={queueRows} today={today} recent={recentActivities} counts={{ ...counts, done: completedToday }} />
-  </PortalShell>;
+    navCounts={{ new: faNumber.format(counts.new), followups: faNumber.format(today.length) }}
+    rows={queueRows} today={today} recent={recentActivities} counts={{ ...counts, done: completedToday }}
+  />;
 }

@@ -23,7 +23,10 @@ const metrics: { key: keyof Counts; label: string; icon: string }[] = [
   { key: "waiting", label: "منتظر پاسخ والد", icon: "◷" }, { key: "urgent", label: "ارجاع به پزشک", icon: "!" }, { key: "done", label: "تکمیل‌شده امروز", icon: "✓" },
 ];
 
-export function SupportWorkspace({ rows, today, recent, counts }: { rows: QueueRow[]; today: TodayAction[]; recent: RecentActivity[]; counts: Counts }) {
+export type Section = "queue" | "questions" | "followups" | "activity";
+
+export function SupportWorkspace({ rows, today, recent, counts, currentSection }: { rows: QueueRow[]; today: TodayAction[]; recent: RecentActivity[]; counts: Counts; currentSection?: Section }) {
+  const section = currentSection ?? "queue";
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [activeRow, setActiveRow] = useState<QueueRow | null>(null);
@@ -64,58 +67,71 @@ export function SupportWorkspace({ rows, today, recent, counts }: { rows: QueueR
   }
 
   return <>
-    <section className="pt-metrics" aria-label="خلاصه صف">
-      {metrics.map((metric) => <button type="button" className="pt-metric" key={metric.key} onClick={() => setFilter(metric.key)} aria-label={`${metric.label}: ${faNumber.format(counts[metric.key])}`}><div className="pt-metric-ico" aria-hidden="true">{metric.icon}</div><div><small>{metric.label}</small><b>{faNumber.format(counts[metric.key])}</b></div></button>)}
-    </section>
+    {section === "queue" && <>
+      <section className="pt-metrics" aria-label="خلاصه صف">
+        {metrics.map((metric) => <button type="button" className="pt-metric" key={metric.key} onClick={() => setFilter(metric.key)} aria-label={`${metric.label}: ${faNumber.format(counts[metric.key])}`}><div className="pt-metric-ico" aria-hidden="true">{metric.icon}</div><div><small>{metric.label}</small><b>{faNumber.format(counts[metric.key])}</b></div></button>)}
+      </section>
 
-    <div className="pt-columns">
-      <div>
-        <section className="pt-card" id="queue">
-          <div className="pt-cardhead"><div><h2>صف پیگیری پرونده‌ها</h2><span className="pt-sub">بر اساس اولویت اقدام</span></div><button type="button" className="pt-btn primary" onClick={() => { setFilter("all"); setQuery(""); }}>نمایش همه‌ی صف</button></div>
-          <div className="pt-toolbar">
-            <input className="pt-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو با نام، شماره پرونده یا پزشک…" aria-label="جست‌وجو در صف" />
-            <div className="pt-filters" role="group" aria-label="فیلتر صف">{filters.map((item) => <button type="button" key={item.key} className={`pt-filter${filter === item.key ? " active" : ""}`} aria-pressed={filter === item.key} onClick={() => setFilter(item.key)}>{item.label}</button>)}</div>
-          </div>
-          <div className="pt-tablewrap">
-            <table className="pt-table">
-              <thead><tr><th>بیمار / پرونده</th><th>پزشک</th><th>اقدام بعدی</th><th>آخرین زمان</th><th>اولویت</th><th><span className="sr-only">عملیات</span></th></tr></thead>
-              <tbody>{visible.map((row) => <tr key={row.id}>
-                <td><div className="pt-patient"><div className="pt-patientpic">{row.initial}</div><div><b>{row.childName}</b><small>{row.caseNumber} · <bdi dir="ltr">{row.phone}</bdi></small></div></div></td>
-                <td>{row.doctorName}</td><td>{row.nextAction}</td><td>{row.timeLabel}</td>
-                <td><span className={`pt-badge ${row.type === "active" ? "done" : row.type}`}>{row.priority}</span></td>
-                <td><button type="button" className="pt-btn" onClick={() => { setError(""); setActiveRow(row); }}>رسیدگی</button></td>
-              </tr>)}</tbody>
-            </table>
-            {!visible.length ? <p className="pt-empty">{rows.length ? "موردی با این فیلتر پیدا نشد." : "هنوز پرونده‌ای به شما تخصیص داده نشده است. پرونده‌های تخصیص‌یافته توسط ادمین اینجا ظاهر می‌شوند."}</p> : null}
-          </div>
-          <div className="pt-foot"><span>نمایش {faNumber.format(visible.length)} مورد از {faNumber.format(rows.length)} پرونده</span></div>
-        </section>
+      <div className="pt-columns">
+        <div>
+          <section className="pt-card">
+            <div className="pt-cardhead"><div><h2>صف پیگیری پرونده‌ها</h2><span className="pt-sub">بر اساس اولویت اقدام</span></div><button type="button" className="pt-btn primary" onClick={() => { setFilter("all"); setQuery(""); }}>نمایش همه‌ی صف</button></div>
+            <div className="pt-toolbar">
+              <input className="pt-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو با نام، شماره پرونده یا پزشک…" aria-label="جست‌وجو در صف" />
+              <div className="pt-filters" role="group" aria-label="فیلتر صف">{filters.map((item) => <button type="button" key={item.key} className={`pt-filter${filter === item.key ? " active" : ""}`} aria-pressed={filter === item.key} onClick={() => setFilter(item.key)}>{item.label}</button>)}</div>
+            </div>
+            <div className="pt-tablewrap">
+              <table className="pt-table">
+                <thead><tr><th>بیمار / پرونده</th><th>پزشک</th><th>اقدام بعدی</th><th>آخرین زمان</th><th>اولویت</th><th><span className="sr-only">عملیات</span></th></tr></thead>
+                <tbody>{visible.map((row) => <tr key={row.id}>
+                  <td><div className="pt-patient"><div className="pt-patientpic">{row.initial}</div><div><b>{row.childName}</b><small>{row.caseNumber} · <bdi dir="ltr">{row.phone}</bdi></small></div></div></td>
+                  <td>{row.doctorName}</td><td>{row.nextAction}</td><td>{row.timeLabel}</td>
+                  <td><span className={`pt-badge ${row.type === "active" ? "done" : row.type}`}>{row.priority}</span></td>
+                  <td><button type="button" className="pt-btn" onClick={() => { setError(""); setActiveRow(row); }}>رسیدگی</button></td>
+                </tr>)}</tbody>
+              </table>
+              {!visible.length ? <p className="pt-empty">{rows.length ? "موردی با این فیلتر پیدا نشد." : "هنوز پرونده‌ای به شما تخصیص داده نشده است. پرونده‌های تخصیص‌یافته توسط ادمین اینجا ظاهر می‌شوند."}</p> : null}
+            </div>
+            <div className="pt-foot"><span>نمایش {faNumber.format(visible.length)} مورد از {faNumber.format(rows.length)} پرونده</span></div>
+          </section>
+        </div>
 
-        <section className="pt-card" id="questions">
-          <div className="pt-cardhead"><div><h2>سؤال‌های منتظر پاسخ یا ارجاع</h2><span className="pt-sub">پاسخ بالینی باید طبق مسیر مصوب به پزشک ارجاع شود</span></div><span className="pt-badge question">به‌زودی</span></div>
-          <p className="pt-empty">پس از فعال‌شدن گفت‌وگوی پرونده، سؤال‌های بیماران برای پاسخ یا ارجاع به پزشک در این بخش نمایش داده می‌شوند.</p>
-        </section>
-
-        <section className="pt-card" id="activity">
-          <div className="pt-cardhead"><div><h2>گزارش فعالیت من</h2><span className="pt-sub">آخرین اقدام‌هایی که ثبت کرده‌اید</span></div></div>
-          {recent.length ? <div className="pt-schedule">{recent.map((activity) => <div className="pt-slot" key={activity.id}><div><b>{activity.title}</b><br /><small>{activity.outcome} · {activity.caseNumber}</small></div><small>{activity.statusLabel}<br />{activity.createdAt}</small></div>)}</div> : <p className="pt-empty">هنوز اقدامی ثبت نکرده‌اید.</p>}
-        </section>
+        <div>
+          <section className="pt-card">
+            <div className="pt-cardhead"><h2>اقدام‌های امروز</h2><span className="pt-sub">به ترتیب زمان</span></div>
+            {today.length ? <div className="pt-schedule">{today.map((action) => <div className="pt-slot" key={action.id}><b>{action.title}</b><small>{action.detail}</small></div>)}</div> : <p className="pt-empty">برای امروز اقدام برنامه‌ریزی‌شده‌ای نیست.</p>}
+          </section>
+          <section className="pt-card">
+            <div className="pt-cardhead"><h2>چرخه‌ی همراهی</h2></div>
+            <div className="pt-sub">هر تماس باید با ثبت نتیجه و اقدام بعدی پایان یابد.</div>
+            <div className="pt-steps" aria-hidden="true"><span className="on" /><span className="on" /><span className="half" /><span /></div>
+            <div className="pt-sub">ثبت ارجاع ← تماس و راهنمایی ← پیگیری درخواست ← خلاصه برای پزشک</div>
+          </section>
+          <PrivacyNote title="دسترسی و محرمانگی">اطلاعات هویتی و تماس فقط برای تیم مجاز پشتیبانی نمایش داده می‌شود. همه‌ی تماس‌ها و تغییر وضعیت پرونده در سابقه‌ی فعالیت ثبت می‌شوند.</PrivacyNote>
+        </div>
       </div>
+    </>}
 
-      <div>
-        <section className="pt-card" id="followups">
-          <div className="pt-cardhead"><h2>اقدام‌های امروز</h2><span className="pt-sub">به ترتیب زمان</span></div>
-          {today.length ? <div className="pt-schedule">{today.map((action) => <div className="pt-slot" key={action.id}><b>{action.title}</b><small>{action.detail}</small></div>)}</div> : <p className="pt-empty">برای امروز اقدام برنامه‌ریزی‌شده‌ای نیست.</p>}
-        </section>
-        <section className="pt-card">
-          <div className="pt-cardhead"><h2>چرخه‌ی همراهی</h2></div>
-          <div className="pt-sub">هر تماس باید با ثبت نتیجه و اقدام بعدی پایان یابد.</div>
-          <div className="pt-steps" aria-hidden="true"><span className="on" /><span className="on" /><span className="half" /><span /></div>
-          <div className="pt-sub">ثبت ارجاع ← تماس و راهنمایی ← پیگیری درخواست ← خلاصه برای پزشک</div>
-        </section>
-        <PrivacyNote title="دسترسی و محرمانگی">اطلاعات هویتی و تماس فقط برای تیم مجاز پشتیبانی نمایش داده می‌شود. همه‌ی تماس‌ها و تغییر وضعیت پرونده در سابقه‌ی فعالیت ثبت می‌شوند.</PrivacyNote>
-      </div>
-    </div>
+    {section === "questions" && <>
+      <section className="pt-card">
+        <div className="pt-cardhead"><div><h2>سؤال‌های منتظر پاسخ یا ارجاع</h2><span className="pt-sub">پاسخ بالینی باید طبق مسیر مصوب به پزشک ارجاع شود</span></div><span className="pt-badge question">به‌زودی</span></div>
+        <p className="pt-empty">پس از فعال‌شدن گفت‌وگوی پرونده، سؤال‌های بیماران برای پاسخ یا ارجاع به پزشک در این بخش نمایش داده می‌شوند.</p>
+      </section>
+    </>}
+
+    {section === "followups" && <>
+      <section className="pt-card">
+        <div className="pt-cardhead"><h2>اقدام‌های امروز</h2><span className="pt-sub">به ترتیب زمان</span></div>
+        {today.length ? <div className="pt-schedule">{today.map((action) => <div className="pt-slot" key={action.id}><b>{action.title}</b><small>{action.detail}</small></div>)}</div> : <p className="pt-empty">برای امروز اقدام برنامه‌ریزی‌شده‌ای نیست.</p>}
+      </section>
+    </>}
+
+    {section === "activity" && <>
+      <section className="pt-card">
+        <div className="pt-cardhead"><div><h2>گزارش فعالیت من</h2><span className="pt-sub">آخرین اقدام‌هایی که ثبت کرده‌اید</span></div></div>
+        {recent.length ? <div className="pt-schedule">{recent.map((activity) => <div className="pt-slot" key={activity.id}><div><b>{activity.title}</b><br /><small>{activity.outcome} · {activity.caseNumber}</small></div><small>{activity.statusLabel}<br />{activity.createdAt}</small></div>)}</div> : <p className="pt-empty">هنوز اقدامی ثبت نکرده‌اید.</p>}
+      </section>
+    </>}
 
     {activeRow ? <div className="pt-modal" role="dialog" aria-modal="true" aria-labelledby="pt-case-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveRow(null); }}>
       <form className="pt-dialog" key={activeRow.id} onSubmit={save}>

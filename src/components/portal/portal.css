@@ -18,9 +18,9 @@
 .pt-brand small { font-size: 10px; opacity: .72; }
 .pt-navlabel { margin: 0 0 5px; padding: 0 10px; font-size: 10px; opacity: .62; }
 .pt-nav { display: grid; gap: 5px; }
-.pt-nav a { padding: 10px 12px; display: flex; align-items: center; gap: 10px; border-radius: 12px; color: #e5f0ef; text-decoration: none; }
-.pt-nav a:hover { background: #ffffff14; }
-.pt-nav a.active { color: #fff; background: #ffffff25; box-shadow: inset -3px 0 var(--pt-yellow); }
+.pt-nav a, .pt-nav .pt-navbtn { width: 100%; padding: 10px 12px; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 12px; color: #e5f0ef; background: none; text-align: right; text-decoration: none; cursor: pointer; }
+.pt-nav a:hover, .pt-nav .pt-navbtn:hover { background: #ffffff14; }
+.pt-nav a.active, .pt-nav .pt-navbtn.active { color: #fff; background: #ffffff25; box-shadow: inset -3px 0 var(--pt-yellow); }
 .pt-nav .pt-ico { width: 22px; flex: none; text-align: center; font-size: 16px; }
 .pt-nav em { margin-right: auto; min-width: 22px; padding: 0 7px; border-radius: 20px; color: #174d4e; background: #fff4ca; font-size: 10px; font-style: normal; font-weight: 700; text-align: center; }
 .pt-nav em.soon { color: #e5f0ef; background: #ffffff22; font-weight: 500; }
@@ -171,8 +171,8 @@
   .pt-top { height: 58px; padding: 0 14px; }
   .pt-profile small { display: none; }
   .pt-mobile-nav { padding: 8px 12px; display: flex; gap: 6px; overflow-x: auto; border-bottom: 1px solid var(--pt-line); background: #fff; }
-  .pt-mobile-nav a { padding: 4px 11px; flex: none; border: 1px solid var(--pt-line); border-radius: 24px; color: #4f6f6c; text-decoration: none; font-size: 10px; white-space: nowrap; }
-  .pt-mobile-nav a.active { color: #288374; border-color: #c9e9d2; background: #e6f6eb; font-weight: 700; }
+  .pt-mobile-nav a, .pt-mobile-nav .pt-navbtn { padding: 4px 11px; flex: none; border: 1px solid var(--pt-line); border-radius: 24px; color: #4f6f6c; background: #fff; text-decoration: none; font-size: 10px; white-space: nowrap; cursor: pointer; }
+  .pt-mobile-nav a.active, .pt-mobile-nav .pt-navbtn.active { color: #288374; border-color: #c9e9d2; background: #e6f6eb; font-weight: 700; }
   .pt-wrap { padding: 15px 12px 35px; }
   .pt-welcome { min-height: 225px; padding: 18px; align-items: flex-start; }
   .pt-welcome::after { top: 65px; width: 60%; opacity: .55; }
