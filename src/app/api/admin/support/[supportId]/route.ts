@@ -16,32 +16,34 @@ export async function PATCH(
   } | null;
 
   const newStatus = body?.status;
-  if (!newStatus || !["ACTIVE", "SUSPENDED", "PENDING", "ARCHIVED"].includes(newStatus))
+  if (newStatus !== "ACTIVE" && newStatus !== "SUSPENDED" && newStatus !== "PENDING" && newStatus !== "ARCHIVED")
     return NextResponse.json({ error: "وضعیت معتبر نیست." }, { status: 400 });
 
-  const support = await db.user.findUnique({
-    where: { id: supportId, role: "SUPPORT" },
-    select: { id: true },
-  });
-
-  if (!support)
-    return NextResponse.json({ error: "پشتیبان یافت نشد." }, { status: 404 });
-
-  await db.$transaction(async (tx) => {
-    await tx.user.update({
-      where: { id: supportId },
-      data: { status: newStatus as any },
-    });
-    await tx.auditLog.create({
-      data: {
-        actorId: admin.id,
-        action: "SUPPORT_STATUS_CHANGED",
-        entityType: "User",
-        entityId: supportId,
-        metadata: { status: newStatus },
-      },
-    });
-  });
-
-  return NextResponse.json({ ok: true });
+  try {
+    return await db.$transaction(async (tx) => {
+      const support = await tx.user.findUnique({
+        where: { id: supportId, role: "SUPPORT", deletedAt: null },
+        select: { phone: true },
+      });
+      if (!support) return NextResponse.json({ error: "پشتیبان یافت نشد." }, { status: 404 });
+      await tx.user.update({ where: { id: supportId }, data: { status: newStatus } });
+      if (newStatus !== "ACTIVE") {
+        const now = new Date();
+        await tx.session.updateMany({ where: { userId: supportId, revokedAt: null }, data: { revokedAt: now } });
+        await tx.otpChallenge.updateMany({ where: { phone: support.phone, consumedAt: null }, data: { consumedAt: now } });
+      }
+      await tx.auditLog.create({
+        data: {
+          actorId: admin.id, action: "SUPPORT_STATUS_CHANGED", entityType: "User",
+          entityId: supportId, metadata: { status: newStatus },
+        },
+      });
+      return NextResponse.json({ ok: true });
+    }, { isolationLevel: "Serializable" });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2034") {
+      return NextResponse.json({ error: "وضعیت حساب هم‌زمان تغییر کرد. دوباره تلاش کنید." }, { status: 409 });
+    }
+    throw error;
+  }
 }

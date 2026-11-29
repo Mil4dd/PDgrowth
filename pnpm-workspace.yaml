@@ -1,3 +1,6 @@
 allowBuilds:
   '@prisma/engines': true
+  esbuild: false
   prisma: true
+overrides:
+  '@prisma/config>effect': 3.22.1

@@ -8,3 +8,4 @@ generated/
 coverage/
 *.tsbuildinfo
 output/playwright/
+.playwright-cli/

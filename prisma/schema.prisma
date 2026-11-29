@@ -91,6 +91,7 @@ model User {
   caseActivities  CaseActivity[]
   callRequests    CallRequest[]
   doctorVisits    DoctorVisit[]
+  editedVisits    DoctorVisitVersion[]
 }
 
 model GuardianProfile {
@@ -179,10 +180,28 @@ model DoctorVisit {
   heightCm  Float?
   weightKg  Float?
   notes     String
+  revision  Int @default(0)
   createdAt DateTime @default(now())
   patientCase PatientCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
   doctor User @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  versions DoctorVisitVersion[]
   @@index([caseId, doctorId, visitedAt, createdAt])
+}
+
+model DoctorVisitVersion {
+  id        String @id @default(cuid())
+  visitId   String
+  editorId  String
+  revision  Int
+  visitedAt DateTime @db.Date
+  heightCm  Float?
+  weightKg  Float?
+  notes     String
+  reason    String
+  createdAt DateTime @default(now())
+  visit DoctorVisit @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  editor User @relation(fields: [editorId], references: [id], onDelete: Restrict)
+  @@unique([visitId, revision])
 }
 
 enum CallRequestStatus {
@@ -228,6 +247,7 @@ model CaseDoctor {
   caseId      String
   doctorId    String
   isPrimary   Boolean @default(false)
+  canViewPreviousVisits Boolean @default(false)
   status      AssignmentStatus @default(ACTIVE)
   assignedAt  DateTime @default(now())
   endedAt     DateTime?
@@ -304,6 +324,13 @@ model OtpChallenge {
   consumedAt  DateTime?
   createdAt   DateTime @default(now())
   @@index([phone, purpose, createdAt])
+}
+
+model AuthRateBucket {
+  key       String   @id
+  count     Int      @default(1)
+  expiresAt DateTime
+  @@index([expiresAt])
 }
 
 model Session {

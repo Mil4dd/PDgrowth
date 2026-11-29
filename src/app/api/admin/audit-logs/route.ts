@@ -20,8 +20,13 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
-  const page = Math.max(1, parseInt(url.searchParams.get("page") || "1"));
-  const limit = Math.min(100, Math.max(10, parseInt(url.searchParams.get("limit") || "20")));
+  const requestedPage = Number(url.searchParams.get("page") ?? "1");
+  const requestedLimit = Number(url.searchParams.get("limit") ?? "20");
+  if (!Number.isSafeInteger(requestedPage) || !Number.isSafeInteger(requestedLimit) || requestedPage < 1 || requestedPage > 100_000 || requestedLimit < 1) {
+    return NextResponse.json({ error: "صفحه یا اندازهٔ فهرست معتبر نیست." }, { status: 400 });
+  }
+  const page = requestedPage;
+  const limit = Math.min(100, Math.max(10, requestedLimit));
   const skip = (page - 1) * limit;
 
   // Parse filters
@@ -35,7 +40,8 @@ export async function GET(request: Request) {
   }
   const actionType = url.searchParams.get("actionType");
   const userRole = url.searchParams.get("userRole");
-  const search = url.searchParams.get("search");
+  const search = url.searchParams.get("search")?.trim();
+  if (search && search.length > 100) return NextResponse.json({ error: "عبارت جست‌وجو بیش از حد بلند است." }, { status: 400 });
   const sortBy = url.searchParams.get("sortBy") || "date";
   const sortOrder = url.searchParams.get("sortOrder") || "desc";
 

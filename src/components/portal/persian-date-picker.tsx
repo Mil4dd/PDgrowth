@@ -32,11 +32,12 @@ function CalendarIcon() {
   </svg>;
 }
 
-export function PersianDatePicker({ label, name, required = false, kind = "date", onChange }: {
+export function PersianDatePicker({ label, name, required = false, kind = "date", initialDate = "", onChange }: {
   label: string;
   name?: string;
   required?: boolean;
   kind?: "date" | "birth" | "follow-up" | "visit";
+  initialDate?: string;
   onChange?: (value: string) => void;
 }) {
   const id = useId();
@@ -53,7 +54,7 @@ export function PersianDatePicker({ label, name, required = false, kind = "date"
   const firstMonth = monthIndex(first);
   const lastMonth = monthIndex(last);
 
-  const [selected, setSelected] = useState(emptySelection);
+  const [selected, setSelected] = useState(() => ({ ...emptySelection, date: initialDate }));
   const [draft, setDraft] = useState(emptySelection);
   const [view, setView] = useState<Month>(current);
   const [activeDay, setActiveDay] = useState(today);

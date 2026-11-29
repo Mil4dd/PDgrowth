@@ -13,6 +13,7 @@ type OnboardingBody = {
 function cleanText(value: unknown, max = 80) {
   return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
 }
+const digits = (value: unknown) => typeof value === "string" ? normalizeDigits(value) : "";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -22,13 +23,13 @@ export async function POST(request: Request) {
 
   const guardianFirstName = cleanText(body.guardianFirstName, 50);
   const guardianLastName = cleanText(body.guardianLastName, 70);
-  const guardianNationalId = normalizeDigits(body.guardianNationalId ?? "");
+  const guardianNationalId = digits(body.guardianNationalId);
   const relationship = cleanText(body.relationship, 30);
   const childFirstName = cleanText(body.childFirstName, 50);
   const childLastName = cleanText(body.childLastName, 70);
-  const childNationalId = normalizeDigits(body.childNationalId ?? "");
+  const childNationalId = digits(body.childNationalId);
   const doctorName = cleanText(body.doctorName, 120);
-  const doctorMedicalCode = normalizeDigits(body.doctorMedicalCode ?? "").slice(0, 20) || null;
+  const doctorMedicalCode = digits(body.doctorMedicalCode).slice(0, 20) || null;
   const gender = ["female", "male", "unspecified"].includes(body.gender ?? "") ? body.gender : null;
   const birthDate = new Date(`${body.birthDate ?? ""}T00:00:00.000Z`);
 
@@ -49,15 +50,22 @@ export async function POST(request: Request) {
   const childCiphertext = encryptNationalId(childNationalId);
   const caseNumber = `PD-${new Date().getFullYear()}-${randomInt(100000, 1000000)}`;
 
-  await db.$transaction(async (tx) => {
-    const guardian = existingProfile ?? await tx.guardianProfile.create({ data: { userId: user.id, nationalIdCiphertext: guardianCiphertext, nationalIdHash: guardianHash, nationalIdLast4: guardianNationalId.slice(-4) } });
-    const child = await tx.child.create({ data: { firstName: childFirstName, lastName: childLastName, nationalIdCiphertext: childCiphertext, nationalIdHash: childHash, nationalIdLast4: childNationalId.slice(-4), birthDate, gender } });
-    const patientCase = await tx.patientCase.create({ data: { caseNumber, childId: child.id, referringDoctorName: doctorName, referringDoctorMedicalCode: doctorMedicalCode } });
-    await tx.guardianChild.create({ data: { guardianId: guardian.id, childId: child.id, relationship, isPrimary: true } });
-    await tx.user.update({ where: { id: user.id }, data: { firstName: guardianFirstName, lastName: guardianLastName } });
-    await tx.consent.createMany({ data: ["TERMS", "PRIVACY", "MEDICAL_DATA_PROCESSING"].map((type) => ({ userId: user.id, type: type as "TERMS" | "PRIVACY" | "MEDICAL_DATA_PROCESSING", version: "2026-11" })), skipDuplicates: true });
-    await tx.auditLog.create({ data: { actorId: user.id, action: "PATIENT_CASE_CREATED", entityType: "PatientCase", entityId: patientCase.id, metadata: { caseNumber } } });
-  });
-
-  return NextResponse.json({ ok: true, caseNumber });
+  try {
+    const caseId = await db.$transaction(async (tx) => {
+      const guardian = existingProfile ?? await tx.guardianProfile.create({ data: { userId: user.id, nationalIdCiphertext: guardianCiphertext, nationalIdHash: guardianHash, nationalIdLast4: guardianNationalId.slice(-4) } });
+      const child = await tx.child.create({ data: { firstName: childFirstName, lastName: childLastName, nationalIdCiphertext: childCiphertext, nationalIdHash: childHash, nationalIdLast4: childNationalId.slice(-4), birthDate, gender } });
+      const patientCase = await tx.patientCase.create({ data: { caseNumber, childId: child.id, referringDoctorName: doctorName, referringDoctorMedicalCode: doctorMedicalCode } });
+      await tx.guardianChild.create({ data: { guardianId: guardian.id, childId: child.id, relationship, isPrimary: true } });
+      await tx.user.update({ where: { id: user.id }, data: { firstName: guardianFirstName, lastName: guardianLastName } });
+      await tx.consent.createMany({ data: ["TERMS", "PRIVACY", "MEDICAL_DATA_PROCESSING"].map((type) => ({ userId: user.id, type: type as "TERMS" | "PRIVACY" | "MEDICAL_DATA_PROCESSING", version: "2026-11" })), skipDuplicates: true });
+      await tx.auditLog.create({ data: { actorId: user.id, action: "PATIENT_CASE_CREATED", entityType: "PatientCase", entityId: patientCase.id, metadata: { caseNumber } } });
+      return patientCase.id;
+    });
+    return NextResponse.json({ ok: true, caseNumber, caseId });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+      return NextResponse.json({ error: "اطلاعات پرونده با یک ثبت قبلی تداخل دارد. اطلاعات را بررسی و دوباره تلاش کنید." }, { status: 409 });
+    }
+    throw error;
+  }
 }

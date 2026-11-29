@@ -28,10 +28,12 @@ const tabs = [
   { key: "cases", label: "روند حمایت من", icon: "▤", href: "/panel/guardian?section=cases" },
   { key: "profile", label: "اطلاعات من و پزشک", icon: "♙", href: "/panel/guardian?section=profile" },
 ] as const;
-const contactHref = "/panel/guardian?section=contact";
+function patientLink(href: string, childId: string) {
+  return `${href}${href.includes("?") ? "&" : "?"}child=${encodeURIComponent(childId)}`;
+}
 
 export default async function GuardianPanelPage({ searchParams }: {
-  searchParams: Promise<{ section?: string | string[]; case?: string | string[]; intent?: string }>;
+  searchParams: Promise<{ section?: string | string[]; case?: string | string[]; child?: string | string[]; intent?: string }>;
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
@@ -40,8 +42,10 @@ export default async function GuardianPanelPage({ searchParams }: {
   const guardian = await db.guardianProfile.findUnique({
     where: { userId: user.id },
     select: { children: { select: { child: { select: {
+      id: true,
       firstName: true,
       lastName: true,
+      nationalIdLast4: true,
       cases: {
         orderBy: { createdAt: "desc" },
         select: {
@@ -60,16 +64,23 @@ export default async function GuardianPanelPage({ searchParams }: {
     } } } } },
   });
   if (!guardian?.children.length) return <main className="guardian-page"><GuardianOnboardingForm /></main>;
-  const cases = guardian.children.flatMap(({ child }) => child.cases.map((entry) => ({ child, entry })))
+  const params = await searchParams;
+  if (params.section === "register-child") return <main className="guardian-page"><GuardianOnboardingForm addingChild /></main>;
+  const allCases = guardian.children.flatMap(({ child }) => child.cases.map((entry) => ({ child, entry })))
     .sort((a, b) => b.entry.createdAt.getTime() - a.entry.createdAt.getTime());
-  const welcomeCase = cases[0];
-  const welcomeChild = welcomeCase?.child ?? guardian.children[0].child;
+  const requestedCase = allCases.find(({ entry }) => entry.id === params.case);
+  const welcomeChild = requestedCase?.child ?? guardian.children.find(({ child }) => child.id === params.child)?.child
+    ?? allCases[0]?.child ?? guardian.children[0].child;
+  const cases = allCases.filter(({ child }) => child.id === welcomeChild.id);
+  const welcomeCase = requestedCase ?? cases[0];
+  const patientName = `${welcomeChild.firstName} ${welcomeChild.lastName}`;
   const welcomeDoctor = welcomeCase?.entry.doctors[0]?.doctor;
   const doctorLabel = welcomeDoctor ? `${welcomeDoctor.firstName} ${welcomeDoctor.lastName}` : "هنوز تعیین نشده";
   const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || "سرپرست";
-  const params = await searchParams;
   const activeTab = tabs.find((tab) => tab.key === params.section) ?? tabs[0];
-  const conversation = cases.find(({ entry }) => entry.id === params.case) ?? cases[0];
+  const patientTabs = tabs.map((tab) => ({ ...tab, href: patientLink(tab.href, welcomeChild.id), active: activeTab.key === tab.key }));
+  const contactHref = patientTabs[2].href;
+  const conversation = welcomeCase;
   const callMode = params.intent === "call";
   const selectedCaseQuery = conversation ? `&case=${encodeURIComponent(conversation.entry.id)}` : "";
   const stored = await db.guardianPortalContent.findUnique({ where: { id: "guardian" } });
@@ -80,17 +91,21 @@ export default async function GuardianPanelPage({ searchParams }: {
     select: { body: true, createdAt: true, thread: { select: { caseId: true } } },
   }) : null;
 
-  return <PortalShell brandSubtitle="پنل والد و سرپرست" navLabel="پنل سرپرست" crumb={`پنل سرپرست / ${activeTab.label}`}
-    user={{ name, roleLabel: "والد و سرپرست" }}
-    nav={tabs.map((tab) => ({ ...tab, active: activeTab.key === tab.key }))}
+  return <PortalShell brandSubtitle={`پنل ${patientName}`} navLabel="پنل بیمار" crumb={`پنل ${patientName} / ${activeTab.label}`}
+    user={{ name: patientName, roleLabel: "بیمار" }}
+    nav={patientTabs}
     sidecard={{ title: "همراه مسیر درمان", text: "برای پرسش دربارهٔ پرونده، از گفتگوی همان پرونده با تیم درمان و پشتیبانی در ارتباط باشید." }}>
+    {guardian.children.length > 1 ? <nav className="pt-card patient-switch" aria-label="انتخاب کودک">
+      {guardian.children.map(({ child }) => <Link key={child.id} className="button button-secondary"
+        href={patientLink(activeTab.href, child.id)} aria-current={child.id === welcomeChild.id ? "page" : undefined}>{child.firstName} {child.lastName}</Link>)}
+    </nav> : null}
     {activeTab.key === "home" ? <>
     <section className="pt-welcome guardian-portal-hero">
       <div className="pt-welcome-copy">
         <h1>سلام {welcomeChild.firstName}</h1>
         <p className="guardian-home-doctor">پزشک معالج: <strong>{doctorLabel}</strong></p>
         <p>وضعیت پروندهٔ کودک، پیگیری‌های پشتیبانی و گفتگو با تیم درمان را یکجا ببینید.</p>
-        <Link className="button button-primary" href={tabs[3].href}>مشاهده روند حمایت</Link>
+        <Link className="button button-primary" href={patientTabs[3].href}>مشاهده روند حمایت</Link>
       </div>
       <SharedPortalBanner />
     </section>
@@ -100,8 +115,8 @@ export default async function GuardianPanelPage({ searchParams }: {
       <div className="guardian-portal-actions">
         <Link href={contactHref}><strong>ثبت سؤال</strong><span>با اعضای تیم پرونده گفتگو کنید.</span></Link>
         <Link href={`${contactHref}&intent=call`}><strong>درخواست تماس</strong><span>برای تماس پشتیبان درخواست ثبت کنید و وضعیت آن را ببینید.</span></Link>
-        <Link href={tabs[3].href}><strong>پیگیری پرونده</strong><span>وضعیت پرونده و آخرین پیگیری‌های عمومی تیم را ببینید.</span></Link>
-        <Link href={tabs[1].href}><strong>پرسش‌های پرتکرار</strong><span>راهنمای عمومی را بخوانید.</span></Link>
+        <Link href={patientTabs[3].href}><strong>پیگیری پرونده</strong><span>وضعیت پرونده و آخرین پیگیری‌های عمومی تیم را ببینید.</span></Link>
+        <Link href={patientTabs[1].href}><strong>پرسش‌های پرتکرار</strong><span>راهنمای عمومی را بخوانید.</span></Link>
       </div>
     </section>
     <section className="pt-card guardian-portal-card guardian-warning">
@@ -151,7 +166,7 @@ export default async function GuardianPanelPage({ searchParams }: {
     </div> : null}
 
     {activeTab.key === "cases" ? <div id="guardian-cases" className="guardian-portal-cases">
-      <h2>روند حمایت شما</h2>
+      <h2>روند حمایت {welcomeChild.firstName}</h2>
     {cases.map(({ child, entry: patientCase }) => (
       <article className="pt-card guardian-portal-card" key={patientCase.id}>
         <h3>{child.firstName} {child.lastName}</h3>
@@ -182,8 +197,13 @@ export default async function GuardianPanelPage({ searchParams }: {
       <p>{content.faqNote}</p>
     </section> : null}
     {activeTab.key === "profile" ? <section className="pt-card guardian-portal-card">
-      <h1>اطلاعات من و پزشک</h1>
-      <div className="guardian-portal-details"><div><span>نام سرپرست</span><strong>{name}</strong></div><div><span>شماره تماس</span><strong><bdi>{user.phone}</bdi></strong></div></div>
+      <h1>اطلاعات {welcomeChild.firstName} و پزشک</h1>
+      <div className="guardian-portal-details">
+        <div><span>نام بیمار</span><strong>{patientName}</strong></div>
+        <div><span>کد ملی کودک</span><strong><bdi>••••••{welcomeChild.nationalIdLast4}</bdi></strong></div>
+        <div><span>سرپرست پرونده</span><strong>{name}</strong></div>
+        <div><span>شماره تماس سرپرست</span><strong><bdi>{user.phone}</bdi></strong></div>
+      </div>
       <h2>پزشک معالج</h2>
       {cases.map(({ child, entry }) => {
         const doctor = entry.doctors[0]?.doctor;
@@ -194,6 +214,7 @@ export default async function GuardianPanelPage({ searchParams }: {
           {!doctor && entry.referringDoctorName ? <p>پزشک معرفی‌شده؛ در انتظار تخصیص</p> : null}
         </div><Link className="button button-secondary" href={`${contactHref}&case=${encodeURIComponent(entry.id)}&intent=doctor`}>درخواست اصلاح</Link></article>;
       })}
+      <Link className="button button-secondary" href="/panel/guardian?section=register-child">ثبت پروندهٔ کودک دیگر</Link>
     </section> : null}
     <footer className="guardian-portal-footer">{content.footer}</footer>
   </PortalShell>;

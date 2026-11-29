@@ -3,7 +3,7 @@ import Image from "next/image";
 import { LogoutButton } from "@/components/portal/logout-button";
 import "./portal.css";
 
-export type PortalNavItem = { href?: string; label: string; icon: string; badge?: string | number; active?: boolean; onClick?: () => void };
+type PortalNavItem = { href?: string; label: string; icon: string; badge?: string | number; active?: boolean; onClick?: () => void };
 type PortalShellProps = {
   brandSubtitle: string;
   navLabel: string;

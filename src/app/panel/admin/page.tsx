@@ -56,15 +56,17 @@ export default async function AdminPanelPage() {
       select: {
         id: true, caseNumber: true, status: true, referringDoctorName: true, referringDoctorMedicalCode: true,
         child: { select: { firstName: true, lastName: true } },
-        doctors: { where: { status: "ACTIVE", isPrimary: true }, select: { doctor: { select: { id: true, firstName: true, lastName: true } } } },
+        doctors: { where: { status: "ACTIVE", isPrimary: true }, select: { canViewPreviousVisits: true, doctor: { select: { id: true, firstName: true, lastName: true } } } },
         supporters: { where: { status: "ACTIVE" }, orderBy: { isPrimary: "desc" }, select: { support: { select: { firstName: true, lastName: true } } } },
       },
     }),
     db.patientCase.findMany({
       orderBy: { createdAt: "desc" },
-      include: {
+      select: {
+        id: true, caseNumber: true, status: true, createdAt: true, startedAt: true, closedAt: true,
+        referringDoctorName: true, referringDoctorMedicalCode: true,
         child: { select: childSummary },
-        doctors: { where: { status: "ACTIVE" }, select: { doctor: { select: { id: true, firstName: true, lastName: true } } } },
+        doctors: { where: { status: "ACTIVE" }, orderBy: { isPrimary: "desc" }, select: { canViewPreviousVisits: true, doctor: { select: { id: true, firstName: true, lastName: true } } } },
         supporters: { where: { status: "ACTIVE" }, select: { support: { select: { id: true, firstName: true, lastName: true } } } },
         activities: { orderBy: { createdAt: "desc" }, take: 5, select: { id: true, createdAt: true, author: { select: { firstName: true, lastName: true } }, outcome: true, publicSummary: true } },
       },

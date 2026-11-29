@@ -14,14 +14,14 @@ export async function isAssignableDoctor(doctorId: string) {
  * Previous assignments are kept as INACTIVE history rows instead of being deleted.
  * Returns the ids of doctors whose assignment was ended.
  */
-export async function assignPrimaryDoctor(tx: Tx, caseId: string, doctorId: string) {
+export async function assignPrimaryDoctor(tx: Tx, caseId: string, doctorId: string, canViewPreviousVisits = false) {
   const previous = await tx.caseDoctor.findMany({ where: { caseId, status: "ACTIVE", doctorId: { not: doctorId } }, select: { doctorId: true } });
   const now = new Date();
   await tx.caseDoctor.updateMany({ where: { caseId, status: "ACTIVE", doctorId: { not: doctorId } }, data: { status: "INACTIVE", isPrimary: false, endedAt: now } });
   await tx.caseDoctor.upsert({
     where: { caseId_doctorId: { caseId, doctorId } },
-    update: { status: "ACTIVE", isPrimary: true, assignedAt: now, endedAt: null },
-    create: { caseId, doctorId, isPrimary: true },
+    update: { status: "ACTIVE", isPrimary: true, assignedAt: now, endedAt: null, canViewPreviousVisits },
+    create: { caseId, doctorId, isPrimary: true, canViewPreviousVisits },
   });
   return previous.map((item) => item.doctorId);
 }

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { connection } from "next/server";
 import "@fontsource-variable/vazirmatn";
 import "./globals.css";
 
@@ -15,6 +16,7 @@ export const viewport: Viewport = {
   themeColor: "#f6faf7",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  await connection();
   return <html lang="fa" dir="rtl"><body>{children}</body></html>;
 }

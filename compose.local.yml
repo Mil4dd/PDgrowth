@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: pdgrowth
       POSTGRES_PASSWORD: pdgrowth_local
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - pdgrowth_postgres_data:/var/lib/postgresql/data
     healthcheck:

@@ -1,9 +1,12 @@
-import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
 import { cookies, headers } from "next/headers";
 import { db } from "@/lib/db";
+import type { Prisma } from "../../generated/prisma/client";
 
 export const SESSION_COOKIE = "pdgrowth_session";
 const SESSION_DAYS = 30;
+const derivePassword = promisify(scrypt);
 
 export function normalizePhone(value: string) {
   const latin = value.replace(/[۰-۹]/g, (char) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(char))).replace(/\D/g, "");
@@ -23,24 +26,32 @@ export function createOtpCode() {
   return randomInt(100000, 1000000).toString();
 }
 
+export function isConsoleOtpEnabled() {
+  return process.env.NODE_ENV === "development" && process.env.OTP_MODE === "console";
+}
+
 export function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
   return `scrypt:${salt}:${scryptSync(password, salt, 64).toString("hex")}`;
 }
 
-export function verifyPassword(password: string, stored: string) {
+export async function verifyPassword(password: string, stored: string) {
   const [algorithm, salt, expectedHex] = stored.split(":");
   if (algorithm !== "scrypt" || !salt || !expectedHex) return false;
-  const actual = scryptSync(password, salt, 64);
+  const actual = await derivePassword(password, salt, 64) as Buffer;
   const expected = Buffer.from(expectedHex, "hex");
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-export async function createSession(userId: string) {
+export async function createSession(userId: string, tx: Prisma.TransactionClient) {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400000);
   const requestHeaders = await headers();
-  await db.session.create({ data: { userId, tokenHash: hashSecret(token), expiresAt, userAgent: requestHeaders.get("user-agent")?.slice(0, 500) } });
+  await tx.session.create({ data: { userId, tokenHash: hashSecret(token), expiresAt, userAgent: requestHeaders.get("user-agent")?.slice(0, 500) } });
+  return { token, expiresAt };
+}
+
+export async function setSessionCookie({ token, expiresAt }: Awaited<ReturnType<typeof createSession>>) {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", expires: expiresAt });
 }

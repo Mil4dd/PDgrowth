@@ -3,7 +3,7 @@
 import { PersianDatePicker } from "@/components/portal/persian-date-picker";
 import { ACTION_TYPES, ROLE_LABELS, faDate, formatAction, getEntityLabel } from "@/lib/audit-log-format";
 
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type AuditEntry = {
   id: string;
@@ -32,7 +32,8 @@ export function AdminAuditLog() {
     total: 0,
     totalPages: 1,
   });
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const pendingLogs = useRef<AbortController | null>(null);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +48,10 @@ export function AdminAuditLog() {
   // Get unique action types from the data
   const actionTypes = ["ALL", ...Object.keys(ACTION_TYPES).sort()];
 
-  const fetchLogs = async (page: number = 1) => {
+  const fetchLogs = useCallback(async (page: number) => {
+    pendingLogs.current?.abort();
+    const controller = new AbortController();
+    pendingLogs.current = controller;
     setLoading(true);
     setError(null);
     try {
@@ -61,25 +65,28 @@ export function AdminAuditLog() {
         ...(search && { search }),
       });
 
-      const response = await fetch(`/api/admin/audit-logs?${params}`);
+      const response = await fetch(`/api/admin/audit-logs?${params}`, { signal: controller.signal });
       if (!response.ok) {
         const result = await response.json().catch(() => null) as { error?: string } | null;
         throw new Error(result?.error ?? "خرابی در بارگذاری گزارش");
       }
 
       const data = await response.json();
+      if (controller.signal.aborted) return;
       setLogs(data.logs);
       setPagination(data.pagination);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "خرابی نامشخص");
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "خرابی نامشخص");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  };
+  }, [startDate, endDate, actionType, userRole, search, pagination.limit]);
 
   useEffect(() => {
-    fetchLogs(1);
-  }, [startDate, endDate, actionType, userRole, search, pagination.limit]);
+    let active = true;
+    queueMicrotask(() => { if (active) void fetchLogs(1); });
+    return () => { active = false; pendingLogs.current?.abort(); };
+  }, [fetchLogs]);
 
   const handleExport = async () => {
     setExporting(true);
@@ -137,6 +144,7 @@ export function AdminAuditLog() {
           placeholder="جستجو بر اساس نام کاربر یا کد پرونده..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          maxLength={100}
         />
         <div className="pt-filters pt-audit-filters">
           <select

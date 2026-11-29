@@ -67,17 +67,19 @@ export async function POST(
     // Deactivate the old assignment
     await tx.caseSupport.update({
       where: { id: existing.id },
-      data: { status: "INACTIVE" },
+      data: { status: "INACTIVE", endedAt: new Date(), isPrimary: false },
     });
 
     // Create new assignment
-    await tx.caseSupport.create({
-      data: {
-        caseId: caseId,
-        supportId: toSupportId,
-        assignedById: admin.id,
-        isPrimary: existing.isPrimary,
-        status: "ACTIVE",
+    const destination = await tx.caseSupport.findUnique({
+      where: { caseId_supportId: { caseId, supportId: toSupportId } },
+      select: { status: true, isPrimary: true },
+    });
+    await tx.caseSupport.upsert({
+      where: { caseId_supportId: { caseId, supportId: toSupportId } },
+      create: { caseId, supportId: toSupportId, assignedById: admin.id, isPrimary: existing.isPrimary },
+      update: destination?.status === "ACTIVE" ? { isPrimary: existing.isPrimary || destination.isPrimary } : {
+        assignedById: admin.id, isPrimary: existing.isPrimary, status: "ACTIVE", assignedAt: new Date(), endedAt: null,
       },
     });
 

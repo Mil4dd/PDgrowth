@@ -133,8 +133,11 @@ async function main() {
       const html = await panel.text();
       assert.ok(html.includes(activity.publicSummary));
       assert.ok(!html.includes(activity.internalNote));
+      assert.doesNotMatch(html, /nationalIdCiphertext|nationalIdHash|passwordHash/);
       if (index === 0) {
-        assert.ok(html.includes(`section=contact&amp;case=${fixture.id}`));
+        const links = [...html.matchAll(/href="([^"]+)"/g)].map(([, href]) => new URL(href.replace(/&amp;/g, "&"), origin));
+        assert.ok(links.some((link) => link.pathname === "/panel/guardian" &&
+          link.searchParams.get("section") === "contact" && link.searchParams.get("case") === fixture.id));
         const home = await fetch(`${origin}/panel/guardian`, { headers: { cookie } });
         assert.ok(!(await home.text()).includes(activity.publicSummary));
         const contact = await fetch(`${origin}/panel/guardian?section=contact&case=${fixture.id}`, { headers: { cookie } });

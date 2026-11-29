@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import type { DoctorOption } from "@/components/admin/case-review-card";
+import { CaseAssignmentHistory } from "@/components/admin/case-assignment-history";
 
 type Support = { id: string; name: string; employeeCode: string };
 type CaseStatusType = "PENDING_REVIEW" | "ACTIVE" | "WAITING_FOR_GUARDIAN" | "WAITING_FOR_DOCTOR" | "FOLLOW_UP" | "CLOSED" | "ARCHIVED";
@@ -17,12 +18,12 @@ type CaseRow = {
   child: { firstName: string; lastName: string; nationalIdLast4: string; guardians: { guardian: { user: { firstName: string; lastName: string; phone: string } } }[] };
   referringDoctorName: string | null;
   referringDoctorMedicalCode: string | null;
-  doctors: { doctor: { id: string; firstName: string; lastName: string } }[];
+  doctors: { canViewPreviousVisits: boolean; doctor: { id: string; firstName: string; lastName: string } }[];
   supporters: { support: { id: string; firstName: string; lastName: string } }[];
   activities: { id: string; createdAt: Date; author: { firstName: string; lastName: string }; outcome: string; publicSummary: string | null }[];
 };
 
-type CaseDetailModalData = Omit<CaseRow, "doctors"> & { availableDoctors: DoctorOption[]; doctors: { doctor: { id: string; firstName: string; lastName: string } }[]; availableSupports: Support[] };
+type CaseDetailModalData = CaseRow & { availableDoctors: DoctorOption[]; availableSupports: Support[] };
 
 const statusLabels: Record<CaseStatusType, string> = {
   PENDING_REVIEW: "در انتظار بررسی",
@@ -298,13 +299,17 @@ function CaseDetailModal({
   onRefresh: () => void;
 }) {
   const [status, setStatus] = useState(caseData.status);
-  const [selectedDoctor, setSelectedDoctor] = useState(caseData.doctors[0]?.doctor.id ?? "");
+  const currentDoctor = caseData.doctors[0];
+  const currentDoctorId = currentDoctor?.doctor.id ?? "";
+  const currentHistoryAccess = currentDoctor?.canViewPreviousVisits ?? false;
+  const [selectedDoctor, setSelectedDoctor] = useState(currentDoctorId);
+  const [canViewPreviousVisits, setCanViewPreviousVisits] = useState(currentHistoryAccess);
   const [selectedSupporters, setSelectedSupporters] = useState<Set<string>>(new Set(caseData.supporters.map((s) => s.support.id)));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const router = useRouter();
 
-  const hasChanges = status !== caseData.status || selectedDoctor !== (caseData.doctors[0]?.doctor.id ?? "") ||
+  const doctorChanged = Boolean(selectedDoctor) && (selectedDoctor !== currentDoctorId || canViewPreviousVisits !== currentHistoryAccess);
+  const hasChanges = status !== caseData.status || doctorChanged ||
     !arraysEqual(Array.from(selectedSupporters).sort(), caseData.supporters.map((s) => s.support.id).sort());
 
   function arraysEqual(a: string[], b: string[]): boolean {
@@ -332,11 +337,11 @@ function CaseDetailModal({
       }
 
       // Update doctor if changed
-      if (selectedDoctor && selectedDoctor !== (caseData.doctors[0]?.doctor.id ?? "")) {
+      if (doctorChanged) {
         const docRes = await fetch(`/api/admin/cases/${caseData.id}/doctor`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ doctorId: selectedDoctor }),
+          body: JSON.stringify({ doctorId: selectedDoctor, canViewPreviousVisits }),
         });
         const docData = await docRes.json() as { error?: string };
         if (!docRes.ok) {
@@ -444,7 +449,7 @@ function CaseDetailModal({
           </label>
           <select
             value={selectedDoctor}
-            onChange={(e) => setSelectedDoctor(e.target.value)}
+            onChange={(event) => { setSelectedDoctor(event.target.value); setCanViewPreviousVisits(event.target.value === currentDoctorId && currentHistoryAccess); }}
             style={{
               width: "100%",
               padding: "9px",
@@ -461,6 +466,7 @@ function CaseDetailModal({
               </option>
             ))}
           </select>
+          <label className="visit-access-check"><input type="checkbox" checked={canViewPreviousVisits} disabled={saving || !selectedDoctor} onChange={(event) => setCanViewPreviousVisits(event.target.checked)} /> اجازهٔ مشاهدهٔ ویزیت‌های قبلی</label>
         </div>
 
         <div style={{ marginBottom: "16px" }}>
@@ -491,6 +497,8 @@ function CaseDetailModal({
             ))}
           </div>
         </div>
+
+        <CaseAssignmentHistory caseId={caseData.id} />
 
         {caseData.activities.length > 0 && (
           <details className="pt-history">

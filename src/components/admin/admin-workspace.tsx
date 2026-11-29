@@ -27,7 +27,7 @@ type ActiveCase = {
   referringDoctorName: string | null;
   referringDoctorMedicalCode: string | null;
   child: { firstName: string; lastName: string };
-  doctors: { doctor: { id: string; firstName: string; lastName: string } }[];
+  doctors: { canViewPreviousVisits: boolean; doctor: { id: string; firstName: string; lastName: string } }[];
   supporters: { support: { firstName: string; lastName: string } }[];
 };
 
@@ -41,7 +41,7 @@ type AllCase = {
   referringDoctorName: string | null;
   referringDoctorMedicalCode: string | null;
   child: { firstName: string; lastName: string; nationalIdLast4: string; guardians: { guardian: { user: { firstName: string; lastName: string; phone: string } } }[] };
-  doctors: { doctor: { id: string; firstName: string; lastName: string } }[];
+  doctors: { canViewPreviousVisits: boolean; doctor: { id: string; firstName: string; lastName: string } }[];
   supporters: { support: { id: string; firstName: string; lastName: string } }[];
   activities: { id: string; createdAt: Date; author: { firstName: string; lastName: string }; outcome: string; publicSummary: string | null }[];
 };
@@ -95,7 +95,8 @@ export function AdminWorkspace({
               <div><span style={{ fontWeight: 600, color: "#288579" }}>معرفی والد</span><p>{item.referringDoctorName ?? "—"}</p><small style={{ color: "#718685" }}>{item.referringDoctorMedicalCode ? `نظام پزشکی ${item.referringDoctorMedicalCode}` : "بدون کد"}</small></div>
               <div><span style={{ fontWeight: 600, color: "#288579" }}>پزشک فعلی</span><p style={{ color: current ? "#344f52" : "#b65e4a" }}>{current ? `${current.firstName} ${current.lastName}` : "تعیین نشده"}</p></div>
             </div>
-            <CaseDoctorAssign caseId={item.id} currentDoctorId={current?.id ?? null} suggestedDoctorId={suggestDoctor(item.referringDoctorMedicalCode)} doctors={doctorOptions} />
+            <CaseDoctorAssign key={`${current?.id}-${item.doctors[0]?.canViewPreviousVisits}`} caseId={item.id} currentDoctorId={current?.id ?? null}
+              currentHistoryAccess={item.doctors[0]?.canViewPreviousVisits ?? false} suggestedDoctorId={suggestDoctor(item.referringDoctorMedicalCode)} doctors={doctorOptions} />
           </article>;
         })}
       </div> : <div className="pt-empty"><strong>پرونده فعالی وجود ندارد</strong></div>}

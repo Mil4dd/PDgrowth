@@ -7,7 +7,7 @@ export async function POST(request: Request, context: RouteContext<"/api/admin/c
   const admin = await getCurrentUser();
   if (!admin || admin.role !== "ADMIN" || admin.status !== "ACTIVE") return NextResponse.json({ error: "دسترسی ادمین لازم است." }, { status: 403 });
   const { caseId } = await context.params;
-  const body = await request.json().catch(() => null) as { supportIds?: string[]; doctorId?: string | null } | null;
+  const body = await request.json().catch(() => null) as { supportIds?: string[]; doctorId?: string | null; canViewPreviousVisits?: boolean } | null;
   const supportIds = [...new Set(body?.supportIds ?? [])];
   if (!supportIds.length) return NextResponse.json({ error: "حداقل یک پشتیبان انتخاب کنید." }, { status: 400 });
   const validSupportCount = await db.user.count({ where: { id: { in: supportIds }, role: "SUPPORT", status: "ACTIVE", supportProfile: { isNot: null } } });
@@ -21,8 +21,8 @@ export async function POST(request: Request, context: RouteContext<"/api/admin/c
   await db.$transaction(async (tx) => {
     await tx.patientCase.update({ where: { id: caseId }, data: { status: "ACTIVE", startedAt: new Date() } });
     for (const [index, supportId] of supportIds.entries()) await tx.caseSupport.create({ data: { caseId, supportId, assignedById: admin.id, isPrimary: index === 0 } });
-    if (doctorId) await assignPrimaryDoctor(tx, caseId, doctorId);
-    await tx.auditLog.create({ data: { actorId: admin.id, action: "PATIENT_CASE_APPROVED", entityType: "PatientCase", entityId: caseId, metadata: { supportIds, doctorId } } });
+    if (doctorId) await assignPrimaryDoctor(tx, caseId, doctorId, body?.canViewPreviousVisits === true);
+    await tx.auditLog.create({ data: { actorId: admin.id, action: "PATIENT_CASE_APPROVED", entityType: "PatientCase", entityId: caseId, metadata: { supportIds, doctorId, canViewPreviousVisits: Boolean(doctorId) && body?.canViewPreviousVisits === true } } });
   });
   return NextResponse.json({ ok: true });
 }
