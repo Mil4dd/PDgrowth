@@ -12,6 +12,8 @@ const childSummary = {
   },
 } as const;
 
+const openCaseStatuses = new Set(["ACTIVE", "WAITING_FOR_GUARDIAN", "WAITING_FOR_DOCTOR", "FOLLOW_UP"]);
+
 export default async function AdminPanelPage() {
   const admin = await getCurrentUser();
   if (!admin) redirect("/login");
@@ -28,18 +30,24 @@ export default async function AdminPanelPage() {
         supportCases: {
           where: { status: "ACTIVE" },
           select: {
-            caseId: true,
             patientCase: {
               select: {
-                id: true,
+                id: true, childId: true,
                 caseNumber: true,
                 status: true,
                 child: { select: { firstName: true, lastName: true } },
+                doctors: {
+                  where: { status: "ACTIVE", doctor: { role: "DOCTOR", status: "ACTIVE", deletedAt: null } },
+                  select: { doctor: { select: { id: true, firstName: true, lastName: true } } },
+                },
               },
             },
           },
         },
-        _count: { select: { supportCases: { where: { status: "ACTIVE" } } } },
+        _count: { select: {
+          messages: { where: { visibility: "CASE_MEMBERS", voidedAt: null } },
+          caseActivities: true,
+        } },
       },
     }),
     db.patientCase.findMany({
@@ -62,30 +70,37 @@ export default async function AdminPanelPage() {
       },
     }),
     db.user.findMany({
-      where: { role: "DOCTOR", status: "ACTIVE", deletedAt: null, doctorProfile: { is: { isVerified: true } } },
+      where: { role: "DOCTOR", deletedAt: null, doctorProfile: { isNot: null } },
       orderBy: { lastName: "asc" },
-      select: { id: true, firstName: true, lastName: true, phoneVerifiedAt: true, doctorProfile: { select: { medicalCode: true, specialty: true } }, _count: { select: { doctorCases: { where: { status: "ACTIVE" } } } } },
+      select: { id: true, firstName: true, lastName: true, phone: true, status: true, phoneVerifiedAt: true, doctorProfile: { select: { medicalCode: true, specialty: true, clinicAddress: true, isVerified: true } }, _count: { select: { doctorCases: { where: { status: "ACTIVE" } } } } },
     }),
   ]);
   const supportOptions = supportUsers.map((support) => ({ id: support.id, name: `${support.firstName} ${support.lastName}`, employeeCode: support.supportProfile!.employeeCode }));
 
-  // Transform supportUsersWithCases for the UI
-  const supportUIData = supportUsersWithCases.map((support) => ({
-    id: support.id,
-    firstName: support.firstName,
-    lastName: support.lastName,
-    phone: support.phone,
-    status: support.status,
-    supportProfile: support.supportProfile,
-    _count: support._count,
-    cases: support.supportCases.map((sc) => ({
-      id: sc.patientCase.id,
-      caseNumber: sc.patientCase.caseNumber,
-      status: sc.patientCase.status,
-      child: sc.patientCase.child,
-    })),
-  }));
-  const doctorOptions = doctors.map((doctor) => ({ id: doctor.id, name: `${doctor.firstName} ${doctor.lastName}`, medicalCode: doctor.doctorProfile!.medicalCode, specialty: doctor.doctorProfile!.specialty }));
+  const supportUIData = supportUsersWithCases.map(({ supportCases, _count, ...support }) => {
+    const openCases = supportCases.filter(({ patientCase }) => openCaseStatuses.has(patientCase.status));
+    const doctors = new Map<string, { id: string; name: string; caseCount: number }>();
+    for (const { patientCase } of openCases) {
+      for (const { doctor } of patientCase.doctors) {
+        const collaborator = doctors.get(doctor.id);
+        if (collaborator) collaborator.caseCount++;
+        else doctors.set(doctor.id, { id: doctor.id, name: `${doctor.firstName} ${doctor.lastName}`, caseCount: 1 });
+      }
+    }
+    return {
+      ...support,
+      doctors: [...doctors.values()].sort((a, b) => b.caseCount - a.caseCount || a.name.localeCompare(b.name, "fa")),
+      patientCount: new Set(openCases.map(({ patientCase }) => patientCase.childId)).size,
+      openCaseCount: openCases.length,
+      replyCount: _count.messages,
+      followUpCount: _count.caseActivities,
+      cases: supportCases.map(({ patientCase: { id, caseNumber, status, child } }) => ({ id, caseNumber, status, child })),
+    };
+  });
+  const doctorOptions = doctors.flatMap(({ id, firstName, lastName, status, doctorProfile }) =>
+    status === "ACTIVE" && doctorProfile?.isVerified
+      ? [{ id, name: `${firstName} ${lastName}`, medicalCode: doctorProfile.medicalCode, specialty: doctorProfile.specialty }]
+      : []);
   const doctorsByMedicalCode = Object.fromEntries(doctorOptions.map((d) => [toLatinDigits(d.medicalCode).trim(), d.id]));
 
   return <AdminPanelClient

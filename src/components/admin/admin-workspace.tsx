@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { CaseDoctorAssign } from "@/components/admin/case-doctor-assign";
 import { CaseReviewCard, type DoctorOption } from "@/components/admin/case-review-card";
 import { AdminCaseManagement } from "@/components/admin/admin-case-management";
@@ -49,29 +50,12 @@ type Doctor = {
   id: string;
   firstName: string;
   lastName: string;
-  phoneVerifiedAt: Date | null;
-  doctorProfile: { medicalCode: string; specialty: string | null } | null;
-  _count: { doctorCases: number };
-};
-
-type Support = {
-  id: string;
-  firstName: string;
-  lastName: string;
   phone: string;
   status: string;
-  supportProfile: { employeeCode: string } | null;
-  _count: { supportCases: number };
+  phoneVerifiedAt: Date | null;
+  doctorProfile: { medicalCode: string; specialty: string | null; clinicAddress: string | null } | null;
+  _count: { doctorCases: number };
 };
-
-type SupportCase = {
-  id: string;
-  caseNumber: string;
-  status: string;
-  child: { firstName: string; lastName: string };
-};
-
-type SupportWithCases = Support & { cases: SupportCase[] };
 
 const faDate = (value: Date) => new Intl.DateTimeFormat("fa-IR", { year: "numeric", month: "short", day: "numeric" }).format(value);
 const statusLabels: Record<string, string> = { ACTIVE: "فعال", WAITING_FOR_GUARDIAN: "منتظر والد", WAITING_FOR_DOCTOR: "منتظر پزشک", FOLLOW_UP: "نیازمند پیگیری", CLOSED: "بسته‌شده" };
@@ -84,12 +68,13 @@ export function AdminWorkspace({
   activeCases: ActiveCase[];
   allCases?: AllCase[];
   doctors: Doctor[];
-  supports?: SupportWithCases[];
+  supports?: Parameters<typeof AdminSupportManagement>[0]["supports"];
   supportOptions: { id: string; name: string; employeeCode: string }[];
   doctorOptions: DoctorOption[];
   doctorsByMedicalCode: Record<string, string>;
   currentSection?: Section;
 }) {
+  const [editingDoctor, setEditingDoctor] = useState<string>();
   const suggestDoctor = (code: string | null) => code ? doctorsByMedicalCode[toLatinDigits(code).trim()] ?? null : null;
   const section = currentSection ?? "review";
   const withoutDoctor = activeCases.filter((item) => !item.doctors.length).length;
@@ -120,19 +105,23 @@ export function AdminWorkspace({
   if (section === "doctors") {
     return <section className="pt-card">
       <div className="pt-cardhead"><div><h2>پزشکان</h2><span className="pt-sub">حساب پزشک توسط ادمین ساخته و تأیید می‌شود</span></div></div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "12px" }}>
-        <div style={{ display: "grid", gap: "8px" }}>
-          {doctors.length ? doctors.map((doctor) => <article style={{ padding: "10px", border: "1px solid #e5eeea", borderRadius: "12px", display: "flex", alignItems: "center", gap: "10px" }} key={doctor.id}>
-            <div style={{ width: "32px", height: "32px", display: "grid", placeItems: "center", borderRadius: "10px", background: "#f5e9d6", fontWeight: 700, flexShrink: 0 }}>{doctor.firstName.slice(0, 1)}</div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <b style={{ display: "block", fontSize: "10px" }}>{doctor.firstName} {doctor.lastName}</b>
-              <small style={{ color: "#718685", fontSize: "9px" }}>{doctor.doctorProfile?.specialty ?? "بدون تخصص ثبت‌شده"} · نظام پزشکی {doctor.doctorProfile?.medicalCode}</small>
-            </div>
-            <div style={{ textAlign: "left", fontSize: "9px", color: "#718685" }}>
-              {doctor._count.doctorCases} پرونده{doctor.phoneVerifiedAt ? "" : " · هنوز وارد نشده"}
-            </div>
-          </article>) : <div className="pt-empty"><strong>هنوز پزشکی ثبت نشده است</strong></div>}
-        </div>
+      <div className="guardian-portal-card">
+        {doctors.length ? doctors.map((doctor) => {
+          const profile = doctor.doctorProfile;
+          const expanded = editingDoctor === doctor.id;
+          return <article className="guardian-portal-card admin-doctor-card" key={doctor.id}>
+            <header className="portal-inbox-overview-toolbar">
+              <div>
+                <h3>{doctor.firstName} {doctor.lastName}</h3>
+                <p>نظام پزشکی <bdi>{profile?.medicalCode}</bdi> · <bdi>{doctor.phone}</bdi>{profile?.specialty ? ` · ${profile.specialty}` : ""}</p>
+                {profile?.clinicAddress ? <p>آدرس مطب <bdi>{profile.clinicAddress}</bdi></p> : null}
+                <p>{doctor._count.doctorCases.toLocaleString("fa-IR")} پرونده · {doctor.status === "ACTIVE" ? "حساب فعال" : "حساب غیرفعال"}{doctor.phoneVerifiedAt ? "" : " · شماره تأیید نشده"}</p>
+              </div>
+              {profile ? <button type="button" className="button button-secondary" aria-expanded={expanded} onClick={() => setEditingDoctor(expanded ? undefined : doctor.id)}>ویرایش اطلاعات</button> : null}
+            </header>
+            {profile && expanded ? <DoctorCreateForm doctor={{ id: doctor.id, firstName: doctor.firstName, lastName: doctor.lastName, phone: doctor.phone, ...profile }} onClose={() => setEditingDoctor(undefined)} /> : null}
+          </article>;
+        }) : <div className="pt-empty"><strong>هنوز پزشکی ثبت نشده است</strong></div>}
         <DoctorCreateForm />
       </div>
     </section>;
@@ -143,7 +132,7 @@ export function AdminWorkspace({
   }
 
   if (section === "support" && supports) {
-    return <AdminSupportManagement supports={supports} supportsByEmployeeCode={Object.fromEntries(supports.map((s) => [s.supportProfile?.employeeCode || "", s.id]))} />;
+    return <AdminSupportManagement supports={supports} />;
   }
 
   if (section === "audit") {

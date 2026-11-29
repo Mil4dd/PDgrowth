@@ -10,5 +10,7 @@ function createClient() {
   return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 }
 
-export const db = globalForPrisma.prisma ?? createClient();
+// A development server may retain the previous generated client after a schema change.
+const cached = globalForPrisma.prisma;
+export const db = cached instanceof PrismaClient ? cached : createClient();
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;

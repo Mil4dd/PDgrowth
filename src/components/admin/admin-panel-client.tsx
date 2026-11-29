@@ -37,8 +37,8 @@ export function AdminPanelClient({
       { label: "پزشکان", icon: "👨‍⚕️", active: section === "doctors", onClick: () => setSection("doctors"), badge: faNumber.format(doctors.length) },
       { label: "تیم پشتیبانی", icon: "👥", active: section === "support", onClick: () => setSection("support"), badge: supports ? faNumber.format(supports.length) : "—" },
       { label: "مدیریت کاربران", icon: "▤", active: section === "users", onClick: () => setSection("users") },
-      { label: "محتوای پنل والد", icon: "✎", active: section === "guardian-content", onClick: () => setSection("guardian-content") },
-      { label: "بنر مناسبتی", icon: "▧", active: section === "banner", onClick: () => setSection("banner") },
+      { label: "مدیریت سؤالات متداول", icon: "✎", active: section === "guardian-content", onClick: () => setSection("guardian-content") },
+      { label: "مدیریت تصاویر", icon: "▧", active: section === "banner", onClick: () => setSection("banner") },
       { label: "پیگیری پیام‌های بیماران", icon: "✉", active: section === "inbox", onClick: () => setSection("inbox") },
       { label: "گزارش فعالیت", icon: "📋", active: section === "audit", onClick: () => setSection("audit") },
     ]}
@@ -47,7 +47,7 @@ export function AdminPanelClient({
     {section === "review" ? <PortalHero eyebrow="صف بررسی" title={<>سلام {adminName.split(" ")[0]}، {pendingCases.length} پرونده منتظر شماست</>} text="هر پرونده جدید را بررسی کنید، مسئول پیگیری و پزشک معالج را مشخص کنید تا مسیر درمان شروع شود.">
       <div className="pt-call-line"><span className="pt-live" /> سامانه فعال است <span>·</span><span>{withoutDoctor} پرونده بدون پزشک</span></div>
     </PortalHero> : null}
-    {section === "inbox" ? <CaseInbox /> : section === "banner" ? <AdminPortalBanner /> : section === "guardian-content" ? <AdminGuardianContent /> : section === "users" ? <AdminUserCredentials /> : <AdminWorkspace
+    {section === "inbox" ? <CaseInbox overviewMode /> : section === "banner" ? <AdminPortalBanner /> : section === "guardian-content" ? <AdminGuardianContent /> : section === "users" ? <AdminUserCredentials /> : <AdminWorkspace
       pendingCases={pendingCases}
       activeCases={activeCases}
       allCases={allCases}

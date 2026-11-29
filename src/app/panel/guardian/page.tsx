@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { PortalShell, SharedPortalBanner } from "@/components/portal/portal-shell";
 import { CaseMessages } from "@/components/portal/case-messages";
+import { CallRequests } from "@/components/portal/call-requests";
 import { GuardianOnboardingForm } from "@/components/onboarding/guardian-onboarding-form";
 import { SetPasswordForm } from "@/components/auth/set-password-form";
 import { getCurrentUser, hasPassword } from "@/lib/auth";
@@ -46,7 +47,7 @@ export default async function GuardianPanelPage({ searchParams }: {
         select: {
           id: true, caseNumber: true, status: true, referringDoctorName: true, createdAt: true,
           doctors: { where: { status: "ACTIVE", doctor: { status: "ACTIVE", deletedAt: null } }, orderBy: { isPrimary: "desc" }, take: 1,
-            select: { doctor: { select: { firstName: true, lastName: true, doctorProfile: { select: { specialty: true } } } } } },
+            select: { doctor: { select: { firstName: true, lastName: true, doctorProfile: { select: { specialty: true, clinicAddress: true } } } } } },
           _count: { select: { activities: { where: { outcome: "تماس و راهنمایی انجام شد" } } } },
           activities: {
             where: { publicSummary: { not: null } },
@@ -69,6 +70,8 @@ export default async function GuardianPanelPage({ searchParams }: {
   const params = await searchParams;
   const activeTab = tabs.find((tab) => tab.key === params.section) ?? tabs[0];
   const conversation = cases.find(({ entry }) => entry.id === params.case) ?? cases[0];
+  const callMode = params.intent === "call";
+  const selectedCaseQuery = conversation ? `&case=${encodeURIComponent(conversation.entry.id)}` : "";
   const stored = await db.guardianPortalContent.findUnique({ where: { id: "guardian" } });
   const content = parseGuardianContent(stored?.content) ?? defaultGuardianContent;
   const latestRequest = activeTab.key === "home" && cases.length ? await db.message.findFirst({
@@ -95,7 +98,8 @@ export default async function GuardianPanelPage({ searchParams }: {
     <section className="pt-card guardian-portal-card" id="guardian-help">
       <h2>چطور می‌توانیم کمک کنیم؟</h2>
       <div className="guardian-portal-actions">
-        <Link href={contactHref}><strong>ثبت سؤال یا درخواست تماس</strong><span>درخواستتان را برای تیم بنویسید.</span></Link>
+        <Link href={contactHref}><strong>ثبت سؤال</strong><span>با اعضای تیم پرونده گفتگو کنید.</span></Link>
+        <Link href={`${contactHref}&intent=call`}><strong>درخواست تماس</strong><span>برای تماس پشتیبان درخواست ثبت کنید و وضعیت آن را ببینید.</span></Link>
         <Link href={tabs[3].href}><strong>پیگیری پرونده</strong><span>وضعیت پرونده و آخرین پیگیری‌های عمومی تیم را ببینید.</span></Link>
         <Link href={tabs[1].href}><strong>پرسش‌های پرتکرار</strong><span>راهنمای عمومی را بخوانید.</span></Link>
       </div>
@@ -107,35 +111,41 @@ export default async function GuardianPanelPage({ searchParams }: {
       <p>{content.warningNote}</p>
     </section>
     <section className="pt-card guardian-portal-card">
-      <h2>آخرین درخواست</h2>
+      <h2>آخرین پیام</h2>
       {latestRequest ? <div className="guardian-last-request">
         <time dateTime={latestRequest.createdAt.toISOString()}>{dateFormat.format(latestRequest.createdAt)}</time>
         <p dir="auto">{latestRequest.body}</p>
-      </div> : <div><strong>هنوز درخواستی ثبت نشده</strong><p>برای شروع، ثبت سؤال یا درخواست تماس را بزنید.</p></div>}
+      </div> : <div><strong>هنوز پیامی ثبت نشده</strong><p>برای شروع، گفتگو را باز کنید.</p></div>}
       <Link className="button button-secondary" href={latestRequest ? `${contactHref}&case=${encodeURIComponent(latestRequest.thread.caseId)}` : contactHref}>
-        {latestRequest ? "همه درخواست‌ها" : "ثبت سؤال یا درخواست تماس"}
+        {latestRequest ? "مشاهده گفتگو" : "ثبت سؤال"}
       </Link>
     </section>
 
     {!await hasPassword(user.id) ? <SetPasswordForm /> : null}
     </> : null}
 
-    {activeTab.key === "contact" ? <div className="guardian-inbox">
-      <section className="pt-card guardian-portal-card">
+    {activeTab.key === "contact" ? <div className="guardian-inbox portal-inbox">
+      <section className="pt-card guardian-portal-card portal-inbox-list">
       <h1>درخواست‌ها و پیام</h1>
+      <nav className="portal-inbox-switch" aria-label="نوع ارتباط">
+        <Link href={`${contactHref}${selectedCaseQuery}`} aria-current={!callMode ? "page" : undefined}>گفتگو</Link>
+        <Link href={`${contactHref}${selectedCaseQuery}&intent=call`} aria-current={callMode ? "page" : undefined}>درخواست تماس</Link>
+      </nav>
       <nav className="guardian-inbox-cases" aria-label="انتخاب پرونده برای گفتگو">
-        {cases.map(({ child, entry }) => <Link key={entry.id} href={`${contactHref}&case=${encodeURIComponent(entry.id)}`}
+        {cases.map(({ child, entry }) => <Link key={entry.id} href={`${contactHref}&case=${encodeURIComponent(entry.id)}${callMode ? "&intent=call" : ""}`}
           aria-current={entry.id === conversation?.entry.id ? "page" : undefined}>
           <strong>{child.firstName} {child.lastName}</strong><small><bdi>{entry.caseNumber}</bdi></small>
         </Link>)}
       </nav>
       </section>
-      <section className="pt-card guardian-portal-card guardian-inbox-thread">
+      <section className="pt-card guardian-portal-card guardian-inbox-thread portal-inbox-main">
       {conversation ? <>
-        <h2>گفتگوی {conversation.child.firstName} {conversation.child.lastName}</h2>
-        <CaseMessages key={`${conversation.entry.id}-${params.intent ?? ""}`} caseId={conversation.entry.id}
-          initialMessage={params.intent === "doctor" ? "درخواست اصلاح اطلاعات پزشک: " : undefined}
+        <h2>{callMode ? "درخواست تماس برای" : "گفتگوی"} {conversation.child.firstName} {conversation.child.lastName}</h2>
+        {callMode ? <CallRequests key={conversation.entry.id} caseId={conversation.entry.id}
           readOnly={conversation.entry.status === "CLOSED" || conversation.entry.status === "ARCHIVED"} />
+        : <CaseMessages key={`${conversation.entry.id}-${params.intent ?? ""}`} caseId={conversation.entry.id}
+          initialMessage={params.intent === "doctor" ? "درخواست اصلاح اطلاعات پزشک: " : undefined}
+          readOnly={conversation.entry.status === "CLOSED" || conversation.entry.status === "ARCHIVED"} />}
       </> : <p>برای گفتگو باید پرونده‌ای ثبت شده باشد.</p>}
       </section>
     </div> : null}
@@ -180,6 +190,7 @@ export default async function GuardianPanelPage({ searchParams }: {
         return <article className="guardian-doctor" key={entry.id}><div><small>{child.firstName} {child.lastName}</small>
           <h3>{doctor ? `${doctor.firstName} ${doctor.lastName}` : entry.referringDoctorName || "پزشک ثبت نشده است"}</h3>
           {doctor?.doctorProfile?.specialty ? <p>{doctor.doctorProfile.specialty}</p> : null}
+          {doctor?.doctorProfile?.clinicAddress ? <p>آدرس مطب {doctor.doctorProfile.clinicAddress}</p> : null}
           {!doctor && entry.referringDoctorName ? <p>پزشک معرفی‌شده؛ در انتظار تخصیص</p> : null}
         </div><Link className="button button-secondary" href={`${contactHref}&case=${encodeURIComponent(entry.id)}&intent=doctor`}>درخواست اصلاح</Link></article>;
       })}

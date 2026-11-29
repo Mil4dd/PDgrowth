@@ -89,6 +89,8 @@ model User {
   assignedSupport CaseSupport[] @relation("SupportAssignedBy")
   doctorCases     CaseDoctor[]
   caseActivities  CaseActivity[]
+  callRequests    CallRequest[]
+  doctorVisits    DoctorVisit[]
 }
 
 model GuardianProfile {
@@ -107,6 +109,7 @@ model DoctorProfile {
   medicalCode  String @unique
   pdgrowthCode String @unique
   specialty    String?
+  clinicAddress String?
   isVerified   Boolean @default(false)
   user         User @relation(fields: [userId], references: [id], onDelete: Restrict)
 }
@@ -163,7 +166,43 @@ model PatientCase {
   supporters   CaseSupport[]
   threads      ConversationThread[]
   activities   CaseActivity[]
+  callRequests CallRequest[]
+  doctorVisits DoctorVisit[]
   @@index([childId, status])
+}
+
+model DoctorVisit {
+  id        String @id @default(cuid())
+  caseId    String
+  doctorId  String
+  visitedAt DateTime @db.Date
+  heightCm  Float?
+  weightKg  Float?
+  notes     String
+  createdAt DateTime @default(now())
+  patientCase PatientCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  doctor User @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  @@index([caseId, doctorId, visitedAt, createdAt])
+}
+
+enum CallRequestStatus {
+  WAITING
+  IN_PROGRESS
+  DONE
+}
+
+model CallRequest {
+  id          String @id @default(cuid())
+  caseId      String
+  requesterId String
+  note        String?
+  status      CallRequestStatus @default(WAITING)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  patientCase PatientCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  requester   User @relation(fields: [requesterId], references: [id], onDelete: Restrict)
+  @@index([caseId, status])
+  @@index([requesterId, createdAt])
 }
 
 model CaseActivity {

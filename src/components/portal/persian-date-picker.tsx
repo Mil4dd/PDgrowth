@@ -36,7 +36,7 @@ export function PersianDatePicker({ label, name, required = false, kind = "date"
   label: string;
   name?: string;
   required?: boolean;
-  kind?: "date" | "birth" | "follow-up";
+  kind?: "date" | "birth" | "follow-up" | "visit";
   onChange?: (value: string) => void;
 }) {
   const id = useId();
@@ -47,7 +47,7 @@ export function PersianDatePicker({ label, name, required = false, kind = "date"
   const today = tehranDay.format(new Date());
   const current = persianDateParts(new Date(today));
   const minimum = kind === "birth" ? "2000-01-01" : withTime ? today : persianToIso(current.year - 25, 1, 1);
-  const maximum = kind === "birth" ? today : persianToIso(current.year + 10, 12, persianMonthDays(current.year + 10, 12));
+  const maximum = kind === "birth" || kind === "visit" ? today : persianToIso(current.year + 10, 12, persianMonthDays(current.year + 10, 12));
   const first = persianDateParts(new Date(minimum));
   const last = persianDateParts(new Date(maximum));
   const firstMonth = monthIndex(first);

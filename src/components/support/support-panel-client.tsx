@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { PortalHero, PortalShell } from "@/components/portal/portal-shell";
 import { CaseInbox } from "@/components/portal/case-inbox";
+import { CallRequests } from "@/components/portal/call-requests";
 import { SupportWorkspace, type QueueRow, type RecentActivity, type Section, type TodayAction } from "@/components/support/support-workspace";
 
 type Counts = { new: number; retry: number; waiting: number; urgent: number; done: number };
@@ -13,7 +14,7 @@ export function SupportPanelClient({ firstName, user, navCounts, rows, today, re
   navCounts: { new: string; followups: string };
   rows: QueueRow[]; today: TodayAction[]; recent: RecentActivity[]; counts: Counts;
 }) {
-  const [section, setSection] = useState<Section>("queue");
+  const [section, setSection] = useState<Section | "calls">("queue");
 
   return <PortalShell
     brandSubtitle="مرکز پشتیبانی بیمار" navLabel="میز کار تیم پشتیبانی" crumb="Patient Support / میز کار شرکت"
@@ -22,6 +23,7 @@ export function SupportPanelClient({ firstName, user, navCounts, rows, today, re
       { label: "نمای کلی صف", icon: "⌂", active: section === "queue", onClick: () => setSection("queue") },
       { label: "ارجاع‌های جدید", icon: "♧", badge: navCounts.new, active: section === "queue", onClick: () => setSection("queue") },
       { label: "پیام‌های بیماران", icon: "؟", onClick: () => setSection("questions"), active: section === "questions" },
+      { label: "درخواست‌های تماس", icon: "☎", onClick: () => setSection("calls"), active: section === "calls" },
       { label: "پیگیری تماس‌ها", icon: "◷", badge: navCounts.followups, active: section === "followups", onClick: () => setSection("followups") },
       { label: "گزارش فعالیت", icon: "▤", active: section === "activity", onClick: () => setSection("activity") },
     ]}
@@ -30,6 +32,7 @@ export function SupportPanelClient({ firstName, user, navCounts, rows, today, re
     {section === "queue" ? <PortalHero sharedBanner eyebrow="میز کار تیم پشتیبانی" title={<>سلام {firstName}، همراهی امروز از اینجا شروع می‌شود</>} text="ارجاع‌های تازه، تماس‌های در انتظار و پیگیری‌ها را اولویت‌بندی کنید؛ هر پیگیری به خانواده کمک می‌کند مسیر را با اطمینان بیشتری ادامه دهد.">
       <div className="pt-call-line"><span className="pt-live" /> وضعیت صف به‌روز است <span>·</span><span>یک روز کاری منظم و همراهانه</span></div>
     </PortalHero> : null}
-    {section === "questions" ? <CaseInbox /> : <SupportWorkspace rows={rows} today={today} recent={recent} counts={counts} currentSection={section} />}
+    {section === "calls" ? <section className="pt-card guardian-portal-card"><h1>درخواست‌های تماس</h1><CallRequests /></section>
+      : section === "questions" ? <CaseInbox /> : <SupportWorkspace rows={rows} today={today} recent={recent} counts={counts} currentSection={section} />}
   </PortalShell>;
 }

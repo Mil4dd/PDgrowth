@@ -1,0 +1,59 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e2]:
+    - complementary [ref=f1e3]:
+      - generic [ref=f1e4]:
+        - img "لوگوی PD Growth" [ref=f1e6]
+        - generic [ref=f1e7]:
+          - generic [ref=f1e8]: PD Growth
+          - generic [ref=f1e9]: پنل پزشک
+      - generic [ref=f1e10]:
+        - generic [ref=f1e11]: میز کار پزشک
+        - navigation "میز کار پزشک" [ref=f1e12]:
+          - button "نمای کلی" [ref=f1e13] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e14]: ⌂
+            - text: نمای کلی
+          - button [ref=f1e15] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e16]: ♧
+            - text: بیماران معرفی‌شده
+            - emphasis [ref=f1e17]: ۱
+          - button "درخواست‌های بیمار" [ref=f1e18] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e19]: ✉
+            - text: درخواست‌های بیمار
+          - button "پیگیری‌های اخیر" [ref=f1e20] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e21]: ◷
+            - text: پیگیری‌های اخیر
+          - button "حساب مرکز درمانی" [ref=f1e22] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e23]: ⚙
+            - text: حساب مرکز درمانی
+      - generic [ref=f1e24]:
+        - text: توجه متمرکز، کیفیت نتیجه
+        - paragraph [ref=f1e25]: هر نظر پزشک بخشی از مسیر درمان کودک است.
+        - text: در تیم پشتیبانی اعتماد دارید
+    - main [ref=f1e26]:
+      - generic [ref=f1e27]:
+        - generic [ref=f1e28]: پنل پزشک / نمای کلی
+        - generic [ref=f1e30]:
+          - generic [aria-hidden] [ref=f1e31]: ا
+          - generic [ref=f1e32]:
+            - generic [ref=f1e33]: احمد احمدی
+            - generic [ref=f1e34]: پزشک معالج
+          - button "خروج" [ref=f1e35] [cursor=pointer]
+      - generic [ref=f1e36]:
+        - generic [ref=f1e38]:
+          - generic [ref=f1e39]: میز کار پزشک
+          - heading "سلام دکتر احمدی، روزتان بخیر" [level=1] [ref=f1e40]
+          - paragraph [ref=f1e41]: در یک نگاه، پرونده‌های تخصیص‌یافته و موارد نیازمند نظر شما را مرور کنید.
+        - generic [ref=f1e42]:
+          - heading "خلاصهٔ کارتابل" [level=2] [ref=f1e43]
+          - generic [ref=f1e44]:
+            - button [ref=f1e45] [cursor=pointer]:
+              - strong [ref=f1e46]: ۱
+              - text: بیماران معرفی‌شده
+            - button [ref=f1e47] [cursor=pointer]:
+              - strong [ref=f1e48]: ۰
+              - text: پروندهٔ نیازمند اقدام
+            - button [ref=f1e49] [cursor=pointer]:
+              - strong [ref=f1e50]: درخواست‌های بیمار
+              - text: خواندن پیام و پاسخ به بیمار
+  - button "Open Next.js Dev Tools" [ref=f1e56] [cursor=pointer]
+  - alert [ref=f1e60]

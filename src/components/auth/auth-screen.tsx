@@ -68,7 +68,8 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   }, [mode]);
 
   return (
-    <main className="auth-page" ref={rootRef}>
+    <main className="auth-page auth-entry" ref={rootRef}>
+      <div className="auth-entry-card">
       <section className="auth-workspace">
         <div className="auth-topline" data-auth-reveal>
           <Link className="auth-brand" href="/" aria-label="PDgrowth">
@@ -78,12 +79,12 @@ export function AuthScreen({ mode }: AuthScreenProps) {
         </div>
         <div className="auth-panel">
           <header data-auth-reveal>
-            <h1>{isRegister ? "ثبت‌نام" : "ورود"}</h1>
-            <p>{isRegister ? "شماره موبایل سرپرست را وارد کنید." : "برای ورود، شماره موبایل خود را وارد کنید."}</p>
+            <h1>{challengeId ? "تأیید شماره موبایل" : isRegister ? "ثبت‌نام" : "ورود به حساب"}</h1>
+            <p>{challengeId ? <>کد پیامکی ارسال‌شده به <bdi>{phone}</bdi> را وارد کنید.</> : isRegister ? "شماره موبایل سرپرست را وارد کنید." : "با شماره موبایل خود وارد شوید."}</p>
           </header>
           {!isRegister && !challengeId ? <div className="auth-methods" role="tablist" aria-label="روش ورود" data-auth-reveal>
-            <button type="button" role="tab" aria-selected={loginMethod === "otp"} onClick={() => { setLoginMethod("otp"); setError(""); }}>رمز یک‌بارمصرف</button>
-            <button type="button" role="tab" aria-selected={loginMethod === "password"} onClick={() => { setLoginMethod("password"); setError(""); }}>رمز ثابت</button>
+            <button type="button" role="tab" aria-selected={loginMethod === "otp"} disabled={isSubmitting} onClick={() => { setLoginMethod("otp"); setError(""); }}>کد پیامکی</button>
+            <button type="button" role="tab" aria-selected={loginMethod === "password"} disabled={isSubmitting} onClick={() => { setLoginMethod("password"); setError(""); }}>رمز ثابت</button>
           </div> : null}
           <form className="polished-auth-form" data-auth-reveal onSubmit={submitAuth}>
             {!challengeId ? <div className="auth-field">
@@ -91,21 +92,31 @@ export function AuthScreen({ mode }: AuthScreenProps) {
               <div className="input-shell"><PhoneIcon /><input id={phoneId} name="phone" type="tel" inputMode="numeric" autoComplete="tel" placeholder="۰۹۱۲ ۱۲۳ ۴۵۶۷" dir="ltr" value={phone} onChange={(event) => setPhone(event.target.value)} required /><span className="country-code" aria-hidden="true">+۹۸</span></div>
             </div> : <div className="auth-field otp-field">
               <label htmlFor={otpId}>کد تأیید</label>
-              <div className="input-shell"><LockIcon /><input id={otpId} name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="کد ۶ رقمی" dir="ltr" value={otpCode} onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, ""))} required autoFocus /></div>
-              <small>کد تا ۲ دقیقه معتبر است. در محیط توسعه، کد در خروجی سرور نمایش داده می‌شود.</small>
-              <button className="change-phone" type="button" onClick={() => { setChallengeId(null); setOtpCode(""); setError(""); }}>تغییر شماره موبایل</button>
+              <div className="auth-otp-boxes" dir="ltr">
+                <div className="auth-otp-digits" aria-hidden="true">
+                  {Array.from({ length: 6 }, (_, index) => <span key={index} data-next={index === Math.min(otpCode.length, 5)}>{otpCode[index] ? "۰۱۲۳۴۵۶۷۸۹"[Number(otpCode[index])] : ""}</span>)}
+                </div>
+                <input id={otpId} name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" autoFocus value={otpCode}
+                  onChange={(event) => setOtpCode(event.target.value.replace(/[۰-۹٠-٩]/g, (digit) => String(digit.charCodeAt(0) & 15)).replace(/\D/g, "").slice(0, 6))} />
+              </div>
+              <small>کد تا ۲ دقیقه معتبر است.</small>
+              <button className="change-phone" type="button" disabled={isSubmitting} onClick={() => { setChallengeId(null); setOtpCode(""); setError(""); }}>تغییر شماره یا دریافت کد جدید</button>
             </div>}
-            {!isRegister && loginMethod === "password" ? <div className="auth-field password-field">
-              <div className="label-row"><label htmlFor={passwordId}>رمز ثابت</label><button type="button">رمز را فراموش کرده‌ام</button></div>
-              <div className="input-shell"><LockIcon /><input id={passwordId} name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="رمز عبور" value={password} onChange={(event) => setPassword(event.target.value)} required /><button className="visibility-button" type="button" aria-label={showPassword ? "پنهان‌کردن رمز" : "نمایش رمز"} onClick={() => setShowPassword((value) => !value)}><EyeIcon open={showPassword} /></button></div>
+            {!isRegister && !challengeId ? <div className="auth-field auth-password-slot" aria-hidden={loginMethod !== "password" || undefined}>
+              {loginMethod === "password" ? <>
+                <label htmlFor={passwordId}>رمز ثابت</label>
+                <div className="input-shell"><LockIcon /><input id={passwordId} name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="رمز عبور" value={password} onChange={(event) => setPassword(event.target.value)} required /><button className="visibility-button" type="button" aria-label={showPassword ? "پنهان‌کردن رمز" : "نمایش رمز"} onClick={() => setShowPassword((value) => !value)}><EyeIcon open={showPassword} /></button></div>
+              </> : null}
             </div> : null}
             {isRegister && !challengeId ? <label className="consent-check"><input type="checkbox" required /><span>شرایط استفاده و نحوه پردازش اطلاعات درمانی را خوانده‌ام و می‌پذیرم.</span></label> : null}
             {error ? <p className="auth-error" role="alert">{error}</p> : null}
-            <button className="auth-submit" type="submit" disabled={isSubmitting}><span>{isSubmitting ? "در حال بررسی…" : challengeId ? "تأیید و ادامه" : isRegister || loginMethod === "otp" ? "دریافت کد تأیید" : "ورود به پنل"}</span><ArrowRightIcon /></button>
+            <button className="auth-submit" type="submit" disabled={isSubmitting || (!!challengeId && otpCode.length !== 6)}><span>{isSubmitting ? "در حال بررسی…" : challengeId ? "تأیید و ادامه" : isRegister || loginMethod === "otp" ? "دریافت کد تأیید" : "ورود به پنل"}</span><ArrowRightIcon /></button>
           </form>
           <div className="auth-switch" data-auth-reveal><span>{isRegister ? "حساب دارید؟" : "حساب ندارید؟"}</span><Link href={isRegister ? "/login" : "/register"}>{isRegister ? "وارد شوید" : "ثبت‌نام کنید"}</Link></div>
         </div>
       </section>
+      <div className="auth-entry-photo" aria-hidden="true" />
+      </div>
     </main>
   );
 }

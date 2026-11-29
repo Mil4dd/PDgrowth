@@ -40,7 +40,7 @@ export default async function DoctorPanelPage() {
 
   const profile = await db.doctorProfile.findUnique({
     where: { userId: doctor.id },
-    select: { medicalCode: true, specialty: true, isVerified: true },
+    select: { medicalCode: true, specialty: true, clinicAddress: true, isVerified: true },
   });
   return <DoctorPanelClient firstName={doctor.firstName} lastName={doctor.lastName} phone={doctor.phone}
     profile={profile} cases={cases} attentionCount={attentionCount} />;

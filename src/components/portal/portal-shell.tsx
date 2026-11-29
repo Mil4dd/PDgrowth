@@ -3,7 +3,7 @@ import Image from "next/image";
 import { LogoutButton } from "@/components/portal/logout-button";
 import "./portal.css";
 
-export type PortalNavItem = { href?: string; label: string; icon: string; badge?: string | number; soon?: boolean; active?: boolean; onClick?: () => void };
+export type PortalNavItem = { href?: string; label: string; icon: string; badge?: string | number; active?: boolean; onClick?: () => void };
 type PortalShellProps = {
   brandSubtitle: string;
   navLabel: string;
@@ -26,7 +26,7 @@ export function PortalShell({ brandSubtitle, navLabel, nav, crumb, user, sidecar
       <div>
         <div className="pt-navlabel">{navLabel}</div>
         <nav className="pt-nav" aria-label={navLabel}>
-          {nav.map((item) => <NavLink key={item.href || item.label} item={item} className={item.active ? "active" : undefined}><span className="pt-ico" aria-hidden="true">{item.icon}</span>{item.label}{item.soon ? <em className="soon">به‌زودی</em> : item.badge !== undefined && item.badge !== 0 && item.badge !== "۰" ? <em>{item.badge}</em> : null}</NavLink>)}
+          {nav.map((item) => <NavLink key={item.href || item.label} item={item} className={item.active ? "active" : undefined}><span className="pt-ico" aria-hidden="true">{item.icon}</span>{item.label}{item.badge !== undefined && item.badge !== 0 && item.badge !== "۰" ? <em>{item.badge}</em> : null}</NavLink>)}
         </nav>
       </div>
       <div className="pt-sidecard"><b>{sidecard.title}</b><p>{sidecard.text}</p>{sidecard.note ? <span>{sidecard.note}</span> : null}</div>

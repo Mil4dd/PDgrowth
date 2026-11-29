@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { LoadingSkeleton } from "@/components/portal/loading-skeleton";
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 type Message = {
   id: string;
   body: string;
   createdAt: string;
+  mine: boolean;
   author: { firstName: string; lastName: string; role: string };
 };
 
@@ -18,16 +21,20 @@ export function CaseMessages({ caseId, readOnly, initialMessage = "" }: { caseId
   const [body, setBody] = useState(initialMessage);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const history = useRef<HTMLDivElement>(null);
+  const loadVersion = useRef(0);
 
   const load = useCallback(async (signal?: AbortSignal) => {
+    const version = ++loadVersion.current;
     try {
       const response = await fetch(endpoint, { cache: "no-store", signal });
       if (!response.ok) throw new Error();
       const data = await response.json() as { messages: Message[] };
+      if (signal?.aborted || version !== loadVersion.current) return;
       setMessages(data.messages);
       setError("");
     } catch {
-      if (signal?.aborted) return;
+      if (signal?.aborted || version !== loadVersion.current) return;
       setMessages(null);
       setError("دریافت گفتگو انجام نشد. دوباره تلاش کنید.");
     }
@@ -40,6 +47,10 @@ export function CaseMessages({ caseId, readOnly, initialMessage = "" }: { caseId
     });
     return () => controller.abort();
   }, [load]);
+
+  useEffect(() => {
+    if (history.current && messages?.length) history.current.scrollTop = history.current.scrollHeight;
+  }, [messages]);
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,20 +77,25 @@ export function CaseMessages({ caseId, readOnly, initialMessage = "" }: { caseId
     }
   }
 
-  return <>
-    <button type="button" className="button button-secondary" disabled={pending} onClick={() => void load()}>تازه‌سازی پیام‌ها</button>
-    <div aria-live="polite">
-      {messages?.length ? <ol className="case-message-list">{messages.map((message) => <li key={message.id}>
-        <strong>{message.author.firstName} {message.author.lastName} · {roles[message.author.role] ?? "عضو پرونده"}</strong>
-        <time dateTime={message.createdAt}>{dateFormat.format(new Date(message.createdAt))}</time>
-        <p dir="auto">{message.body}</p>
-      </li>)}</ol> : messages ? <p>هنوز پیامی ثبت نشده است.</p> : !error ? <p>در حال دریافت پیام‌ها…</p> : null}
+  return <div className="portal-messaging">
+    <div className="portal-message-toolbar">
+      <span>گفتگوی اعضای پرونده</span>
+      <button type="button" className="button button-secondary" disabled={pending} onClick={() => void load()}>تازه‌سازی پیام‌ها</button>
     </div>
-    {readOnly ? <p>این پرونده برای ارسال پیام بسته است.</p> : <form className="case-message-form" onSubmit={send}>
+    <div ref={history} className="portal-message-history" role="log" aria-label="پیام‌های پرونده">
+      {messages?.length ? <ol className="portal-message-stream">{messages.map((message) => <li key={message.id} data-mine={message.mine}>
+        <header><strong>{message.mine ? "شما" : `${message.author.firstName} ${message.author.lastName}`.trim() || roles[message.author.role] || "عضو پرونده"}</strong>
+          {!message.mine ? <span>{roles[message.author.role] ?? "عضو پرونده"}</span> : null}</header>
+        <p dir="auto">{message.body}</p>
+        <time dateTime={message.createdAt}>{dateFormat.format(new Date(message.createdAt))}</time>
+      </li>)}</ol> : messages ? <p className="portal-message-placeholder">هنوز پیامی ثبت نشده است.</p>
+        : !error ? <LoadingSkeleton variant="thread" /> : null}
+    </div>
+    {readOnly ? <p>این پرونده برای ارسال پیام بسته است.</p> : <form className="case-message-form portal-composer" onSubmit={send}>
       <label htmlFor="case-message">پیام برای اعضای پرونده</label>
       <textarea id="case-message" rows={4} value={body} onChange={(event) => setBody(event.target.value)} maxLength={2000} required disabled={pending} />
-      <button type="submit" className="button button-primary" disabled={pending || !body.trim() || !messages}>{pending ? "در حال ارسال…" : "ارسال پیام"}</button>
+      <div className="portal-message-toolbar"><small>{new Intl.NumberFormat("fa-IR").format(body.length)} / ۲٬۰۰۰</small><button type="submit" className="button button-primary" disabled={pending || !body.trim() || !messages}>{pending ? "در حال ارسال…" : "ارسال پیام"}</button></div>
     </form>}
     {error ? <p role="alert">{error}</p> : null}
-  </>;
+  </div>;
 }

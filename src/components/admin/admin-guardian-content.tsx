@@ -27,13 +27,13 @@ export function AdminGuardianContent() {
       const response = await fetch(endpoint, { method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data && { ...data, warnings: data.warnings.map((item) => item.trim()).filter(Boolean) }) });
       const result = await response.json();
-      setFeedback(response.ok ? "محتوای پنل والد ذخیره شد." : result.error ?? "ذخیره انجام نشد.");
+      setFeedback(response.ok ? "تغییرات ذخیره شد." : result.error ?? "ذخیره انجام نشد.");
     } catch { setFeedback("ذخیره انجام نشد."); }
     finally { setSaving(false); }
   }
 
   return <section className="pt-card guardian-portal-card">
-    <h2>محتوای پنل والد</h2>
+    <h1>مدیریت سؤالات متداول</h1>
     <p>پیش از انتشار متن دارویی، آن را با بروشور رسمی محصول و مسئول پزشکی تطبیق دهید.</p>
     {data ? <form className="case-message-form" onSubmit={save}>
       {(["faq", "progress"] as const).map((key) => <details className="guardian-content-editor" key={key} open

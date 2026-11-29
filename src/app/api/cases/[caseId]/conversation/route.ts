@@ -23,14 +23,15 @@ export async function GET(_request: Request, { params }: Context) {
             where: { visibility: "CASE_MEMBERS", voidedAt: null },
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             take: 100,
-            select: { id: true, body: true, createdAt: true, author: { select: { firstName: true, lastName: true, role: true } } },
+            select: { id: true, authorId: true, body: true, createdAt: true, author: { select: { firstName: true, lastName: true, role: true } } },
           },
         },
       },
     },
   });
   if (!result) return reply({ error: "گفتگو در دسترس نیست." }, 404);
-  return reply({ caseNumber: result.caseNumber, messages: result.threads[0]?.messages.reverse() ?? [] });
+  const messages = result.threads[0]?.messages.reverse().map(({ authorId, ...message }) => ({ ...message, mine: authorId === user.id })) ?? [];
+  return reply({ caseNumber: result.caseNumber, messages });
 }
 
 export async function POST(request: Request, { params }: Context) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 type Support = {
@@ -10,7 +10,11 @@ type Support = {
   phone: string;
   status: string;
   supportProfile: { employeeCode: string } | null;
-  _count: { supportCases: number };
+  patientCount: number;
+  openCaseCount: number;
+  replyCount: number;
+  followUpCount: number;
+  doctors: { id: string; name: string; caseCount: number }[];
 };
 
 type SupportCase = {
@@ -22,17 +26,19 @@ type SupportCase = {
 
 type SupportWithCases = Support & { cases: SupportCase[] };
 
-export function AdminSupportManagement({
-  supports,
-  supportsByEmployeeCode,
-}: {
-  supports: SupportWithCases[];
-  supportsByEmployeeCode: Record<string, string>;
-}) {
+const count = new Intl.NumberFormat("fa-IR");
+const caseStatuses: Record<string, string> = {
+  ACTIVE: "فعال", WAITING_FOR_GUARDIAN: "منتظر والد", WAITING_FOR_DOCTOR: "منتظر پزشک",
+  FOLLOW_UP: "در حال پیگیری", CLOSED: "بسته‌شده", ARCHIVED: "بایگانی‌شده", PENDING_REVIEW: "در انتظار بررسی",
+};
+const accountStatuses: Record<string, string> = { ACTIVE: "فعال", SUSPENDED: "تعلیق‌شده", PENDING: "در انتظار فعال‌سازی" };
+
+export function AdminSupportManagement({ supports }: { supports: SupportWithCases[] }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [refreshing, startRefresh] = useTransition();
   const router = useRouter();
 
   async function createSupport(event: React.FormEvent<HTMLFormElement>) {
@@ -75,159 +81,67 @@ export function AdminSupportManagement({
     router.refresh();
   }
 
-  async function reassignCase(caseId: string, fromSupportId: string, toSupportId: string) {
-    setSaving(true);
-    setError("");
-
-    const response = await fetch(`/api/admin/cases/${caseId}/support`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fromSupportId, toSupportId }),
-    });
-    const result = (await response.json()) as { error?: string };
-    setSaving(false);
-
-    if (!response.ok) return setError(result.error ?? "انتقال پرونده انجام نشد.");
-    router.refresh();
-  }
-
   return (
-    <section className="pt-card">
-      <div className="pt-cardhead">
+    <section className="pt-card guardian-portal-card admin-support">
+      <header className="portal-inbox-overview-toolbar">
         <div>
-          <h2>تیم پشتیبانی</h2>
-          <span className="pt-sub">مدیریت اعضای تیم پشتیبانی و تخصیص پرونده‌ها</span>
+          <h1>تیم پشتیبانی</h1>
+          <p>پرونده‌های تحت پیگیری و آمار فعالیت هر پشتیبان</p>
         </div>
+        <button type="button" className="button button-secondary" disabled={refreshing} onClick={() => startRefresh(() => router.refresh())}>
+          {refreshing ? "در حال تازه‌سازی…" : "تازه‌سازی آمار"}
+        </button>
+      </header>
+      <p className="admin-support-note">آمار پرونده و پزشکان مربوط به پرونده‌های باز است. پاسخ‌ها و گزارش‌های پیگیری از ابتدای فعالیت شمرده می‌شوند.</p>
+      <div className="admin-support-list">
+        {supports.length ? supports.map((support) => {
+          const expanded = expandedId === support.id;
+          const detailsId = `support-details-${support.id}`;
+          return <article className="admin-support-member" key={support.id}>
+            <header className="admin-support-member-head">
+              <div>
+                <h2>{support.firstName} {support.lastName}</h2>
+                <p>کد کارمندی <bdi>{support.supportProfile?.employeeCode ?? "—"}</bdi> · <bdi>{support.phone}</bdi></p>
+              </div>
+              <span className="portal-inbox-assignment" data-assigned={support.status === "ACTIVE"}>{accountStatuses[support.status] ?? support.status}</span>
+            </header>
+            <dl className="admin-support-metrics">
+              <div><dt>بیماران تحت پیگیری</dt><dd>{count.format(support.patientCount)}</dd></div>
+              <div><dt>پرونده‌های باز</dt><dd>{count.format(support.openCaseCount)}</dd></div>
+              <div><dt>پزشکان همکار</dt><dd>{count.format(support.doctors.length)}</dd></div>
+              <div><dt>پاسخ‌ها در گفتگو</dt><dd>{count.format(support.replyCount)}</dd></div>
+              <div><dt>گزارش‌های پیگیری</dt><dd>{count.format(support.followUpCount)}</dd></div>
+            </dl>
+            <div className="admin-support-actions">
+              <button type="button" className="button button-secondary" aria-expanded={expanded} aria-controls={detailsId} onClick={() => setExpandedId(expanded ? null : support.id)}>
+                {expanded ? "بستن جزئیات" : "پزشکان و پرونده‌ها"}
+              </button>
+              <button type="button" className="button button-secondary" onClick={() => changeStatus(support.id, support.status)} disabled={saving}>
+                {support.status === "ACTIVE" ? "معلق کردن" : "فعال کردن"}
+              </button>
+            </div>
+            <div id={detailsId} hidden={!expanded}>
+              {expanded ? <div className="admin-support-details">
+                <section>
+                  <h3>پزشکان همکار</h3>
+                  {support.doctors.length ? <ul>{support.doctors.map((doctor) => <li key={doctor.id}>
+                    <strong>{doctor.name}</strong><span>{count.format(doctor.caseCount)} پروندهٔ باز مشترک</span>
+                  </li>)}</ul> : <p>در پرونده‌های باز این پشتیبان پزشکی تخصیص نیافته است.</p>}
+                </section>
+                <section>
+                  <h3>پرونده‌های تخصیص‌یافته</h3>
+                  {support.cases.length ? <ul>{support.cases.map((item) => <li key={item.id}>
+                    <div><strong>{item.child.firstName} {item.child.lastName}</strong> · <bdi>{item.caseNumber}</bdi></div>
+                    <span>{caseStatuses[item.status] ?? item.status}</span>
+                  </li>)}</ul> : <p>پرونده‌ای تخصیص نیافته است.</p>}
+                </section>
+              </div> : null}
+            </div>
+          </article>;
+        }) : <p className="portal-message-placeholder">هنوز پشتیبانی ثبت نشده است.</p>}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "12px" }}>
-        <div style={{ display: "grid", gap: "8px" }}>
-          {supports.length ? (
-            supports.map((support) => (
-              <article
-                key={support.id}
-                style={{
-                  padding: "10px",
-                  border: "1px solid #e5eeea",
-                  borderRadius: "12px",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "10px",
-                }}
-              >
-                <div
-                  style={{
-                    width: "32px",
-                    height: "32px",
-                    display: "grid",
-                    placeItems: "center",
-                    borderRadius: "10px",
-                    background: "#e8f1f7",
-                    fontWeight: 700,
-                    flexShrink: 0,
-                  }}
-                >
-                  {support.firstName.slice(0, 1)}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <b style={{ display: "block", fontSize: "10px" }}>
-                    {support.firstName} {support.lastName}
-                  </b>
-                  <small style={{ color: "#718685", fontSize: "9px" }}>
-                    کد کارمندی {support.supportProfile?.employeeCode || "—"} · شماره {support.phone}
-                  </small>
-                </div>
-                <div style={{ textAlign: "left", fontSize: "9px", color: "#718685" }}>
-                  {support._count.supportCases} پرونده
-                </div>
-                <button
-                  onClick={() =>
-                    setExpandedId(expandedId === support.id ? null : support.id)
-                  }
-                  style={{
-                    padding: "4px 8px",
-                    border: "1px solid #e5eeea",
-                    borderRadius: "6px",
-                    background: "#fff",
-                    cursor: "pointer",
-                    fontSize: "9px",
-                  }}
-                >
-                  {expandedId === support.id ? "بستن" : "باز"}
-                </button>
-                <button
-                  onClick={() => changeStatus(support.id, support.status)}
-                  disabled={saving}
-                  style={{
-                    padding: "4px 8px",
-                    border: "1px solid #e5eeea",
-                    borderRadius: "6px",
-                    background:
-                      support.status === "ACTIVE" ? "#ffebe6" : "#e7f6eb",
-                    color: support.status === "ACTIVE" ? "#b65e4a" : "#398158",
-                    cursor: "pointer",
-                    fontSize: "9px",
-                    fontWeight: 600,
-                  }}
-                >
-                  {support.status === "ACTIVE" ? "معلق کردن" : "فعال کردن"}
-                </button>
-              </article>
-            ))
-          ) : (
-            <div className="pt-empty">
-              <strong>هنوز پشتیبانی ثبت نشده است</strong>
-            </div>
-          )}
-        </div>
-
-        {/* Expanded view for cases */}
-        {expandedId && (
-          <div
-            style={{
-              padding: "12px",
-              border: "1px solid #e5eeea",
-              borderRadius: "12px",
-              background: "#f7fbf7",
-            }}
-          >
-            {supports
-              .find((s) => s.id === expandedId)
-              ?.cases.map((caseItem) => (
-                <div
-                  key={caseItem.id}
-                  style={{
-                    padding: "8px",
-                    marginBottom: "8px",
-                    border: "1px solid #e5eeea",
-                    borderRadius: "8px",
-                    background: "#fff",
-                    fontSize: "9px",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                  }}
-                >
-                  <div>
-                    <b style={{ display: "block" }}>
-                      {caseItem.child.firstName} {caseItem.child.lastName}
-                    </b>
-                    <small style={{ color: "#718685" }}>
-                      {caseItem.caseNumber}
-                    </small>
-                  </div>
-                  <small style={{ color: "#718685" }}>{caseItem.status}</small>
-                </div>
-              ))}
-            {!supports.find((s) => s.id === expandedId)?.cases.length && (
-              <small style={{ color: "#718685", display: "block" }}>
-                هنوز پروندهٔ فعالی برای این پشتیبان ثبت نشده است
-              </small>
-            )}
-          </div>
-        )}
-
-        {/* Create form */}
+      <div>
         <form className="doctor-create" onSubmit={createSupport}>
           <h3>افزودن پشتیبان</h3>
           <div className="doctor-create-grid">

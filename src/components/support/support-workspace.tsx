@@ -114,13 +114,6 @@ export function SupportWorkspace({ rows, today, recent, counts, currentSection }
       </div>
     </>}
 
-    {section === "questions" && <>
-      <section className="pt-card">
-        <div className="pt-cardhead"><div><h2>سؤال‌های منتظر پاسخ یا ارجاع</h2><span className="pt-sub">پاسخ بالینی باید طبق مسیر مصوب به پزشک ارجاع شود</span></div><span className="pt-badge question">به‌زودی</span></div>
-        <p className="pt-empty">پس از فعال‌شدن گفت‌وگوی پرونده، سؤال‌های بیماران برای پاسخ یا ارجاع به پزشک در این بخش نمایش داده می‌شوند.</p>
-      </section>
-    </>}
-
     {section === "followups" && <>
       <section className="pt-card">
         <div className="pt-cardhead"><h2>اقدام‌های امروز</h2><span className="pt-sub">به ترتیب زمان</span></div>

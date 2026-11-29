@@ -17,6 +17,54 @@ async function login(phone: string, password: string) {
   return cookie;
 }
 
+async function testCalls(sourceCaseId: string, guardian: string, support: string, otherGuardian: string, otherSupport: string) {
+  const source = await db.patientCase.findUniqueOrThrow({
+    where: { id: sourceCaseId },
+    select: { childId: true, supporters: { where: { status: "ACTIVE", support: { phone: "+989120000002" } }, select: { supportId: true, assignedById: true }, take: 1 } },
+  });
+  assert.ok(source.supporters[0], "Demo support assignment is missing.");
+  const fixture = await db.patientCase.create({
+    data: { caseNumber: `TEST-CALL-${randomUUID()}`, childId: source.childId, status: "ACTIVE", supporters: { create: source.supporters[0] } },
+    select: { id: true },
+  });
+  const endpoint = `${origin}/api/cases/call-requests`;
+  const params = `?caseId=${fixture.id}`;
+  const write = (cookie: string, method: string, body: object) => fetch(endpoint, { method, headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const list = async (cookie: string) => {
+    const response = await fetch(endpoint + params, { headers: { cookie } });
+    assert.equal(response.status, 200);
+    return (await response.json()).items;
+  };
+  try {
+    assert.equal((await fetch(endpoint)).status, 403);
+    assert.equal((await write(otherGuardian, "POST", { caseId: fixture.id, note: "" })).status, 404);
+    const data = { caseId: fixture.id, note: "Local call workflow fixture" };
+    const opened = await write(guardian, "POST", data);
+    assert.equal(opened.status, 201, await opened.clone().text());
+    const { id } = await opened.json();
+    assert.equal((await write(guardian, "POST", data)).status, 409);
+    assert.equal((await list(otherGuardian)).length, 0);
+    assert.equal((await list(otherSupport)).length, 0);
+    assert.equal((await list(support))[0].status, "WAITING");
+    assert.equal((await write(otherSupport, "PATCH", { id, status: "IN_PROGRESS" })).status, 409);
+    assert.equal((await write(guardian, "PATCH", { id, status: "IN_PROGRESS" })).status, 403);
+    assert.equal((await write(support, "PATCH", { id, status: "DONE" })).status, 409);
+    assert.equal((await write(support, "PATCH", { id, status: "IN_PROGRESS" })).status, 200);
+    assert.equal((await list(guardian))[0].status, "IN_PROGRESS");
+    assert.equal((await write(support, "PATCH", { id, status: "DONE" })).status, 200);
+    assert.equal((await list(guardian))[0].status, "DONE");
+    assert.equal((await write(guardian, "POST", data)).status, 201);
+  } finally {
+    const requests = await db.callRequest.findMany({ where: { caseId: fixture.id }, select: { id: true } });
+    await db.$transaction([
+      db.auditLog.deleteMany({ where: { entityType: "CallRequest", entityId: { in: requests.map(({ id }) => id) } } }),
+      db.callRequest.deleteMany({ where: { caseId: fixture.id } }),
+      db.caseSupport.deleteMany({ where: { caseId: fixture.id } }),
+      db.patientCase.delete({ where: { id: fixture.id } }),
+    ]);
+  }
+}
+
 async function main() {
   const databaseHost = new URL(process.env.DATABASE_URL ?? "postgresql://localhost/pdgrowth").hostname;
   assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(databaseHost), "Use a local demo database.");
@@ -36,6 +84,7 @@ async function main() {
     login("09120000003", "SupportDemo2026"),
     login("09120000001", "AdminDemo2026"),
   ]);
+  await testCalls(fixture.id, guardian, support, otherGuardian, otherSupport);
   const send = (cookie: string, body: string) => fetch(endpoint, {
     method: "POST", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify({ body }),
   });

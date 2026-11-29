@@ -6,10 +6,13 @@ export const ACTION_TYPES: Record<string, string> = {
   CASE_DOCTOR_ASSIGNED: "پزشک به پرونده تعیین شد",
   CASE_SUPPORT_ASSIGNED: "پشتیبان به پرونده تعیین شد",
   DOCTOR_CREATED: "پزشک ایجاد شد",
+  DOCTOR_DETAILS_UPDATED: "اطلاعات پزشک تغییر کرد",
   USER_CREATED: "کاربر ایجاد شد",
   USER_STATUS_CHANGED: "وضعیت کاربر تغییر یافت",
   MESSAGE_CREATED: "پیام ارسال شد",
   SUPPORT_ASSIGNED: "پشتیبانی تعیین شد",
+  PORTAL_BANNER_UPDATED: "بنر پنل‌ها تغییر کرد",
+  LOGIN_IMAGE_UPDATED: "تصویر صفحهٔ ورود تغییر کرد",
 };
 
 export const ROLE_LABELS: Record<string, string> = {
