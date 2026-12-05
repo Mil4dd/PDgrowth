@@ -25,7 +25,7 @@ export async function readPortalImage(request: Request, id: PortalImageId) {
     const type = imageType(bytes);
     if (type) return new Response(new Uint8Array(bytes), { headers: { ...headers, "Content-Type": type } });
   }
-  return new Response(null, { status: 307, headers: { ...headers, Location: new URL("/pd-growth-family-hero.jpg", request.url).href } });
+  return new Response(null, { status: 307, headers: { ...headers, Location: "/pd-growth-family-hero.jpg" } });
 }
 
 export async function savePortalImage(request: Request, id: PortalImageId) {
